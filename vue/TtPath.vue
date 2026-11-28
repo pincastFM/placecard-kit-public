@@ -17,55 +17,69 @@
           <span class="tt-path-lab">{{ L.from }}</span>
           <span class="tt-path-from">{{ from.label }} · {{ from.n }}</span>
         </div>
-        <div v-for="x in byRow" :key="x" class="tt-path-row">
-          <span class="tt-path-lab">{{ L.by }}</span>
-          <div class="tt-path-chips" role="group" :aria-label="L.by">
-            <button
-              v-for="m in modeOptions" :key="m" class="tt-chip" type="button"
-              :class="{ 'is-on': m === mode }" :aria-pressed="m === mode ? 'true' : 'false'"
-              @click="pickMode(m)"
-            >{{ L[m] }}</button>
-          </div>
-        </div>
-        <div class="tt-path-row">
-          <span class="tt-path-lab">{{ L.time }}</span>
-          <div class="tt-path-chips" role="group" :aria-label="L.time">
-            <button
-              v-for="m in minuteOptions" :key="m" class="tt-chip" type="button"
-              :class="{ 'is-on': m === minutes, 'is-dim': dim.has(m) }" :aria-pressed="m === minutes ? 'true' : 'false'"
-              @click="pickMinutes(m)"
-            >{{ m }} min</button>
-          </div>
-        </div>
-        <div v-for="x in whenRow" :key="x" class="tt-path-row">
-          <span class="tt-path-lab">{{ L.when }}</span>
-          <div class="tt-path-chips" role="group" :aria-label="L.when">
-            <template v-for="k in whenOptions" :key="k">
-              <label v-if="k !== 'now' && k === whenKind" class="tt-chip tt-path-when is-on">
-                <span>{{ whenWord(k) }}</span>
-                <input
-                  :ref="setTimeEl" class="tt-path-time" type="time" :value="whenValue" :aria-label="chipWord(k)"
-                  @click="openPicker" @change="onTime(k, $event)"
-                >
+        <template v-for="r in rowOrder" :key="r">
+          <div v-if="r === 'to'" class="tt-path-row tt-path-to">
+            <span class="tt-path-lab">{{ L.to }}</span>
+            <div class="tt-path-dest">
+              <template v-for="x in toSlot" :key="x"><slot name="to" /></template>
+              <label class="tt-path-nodest">
+                <input class="tt-path-check" type="checkbox" :checked="noDestination" @change="pickNoDest">
+                <span>{{ L.noDestination }}</span>
               </label>
+            </div>
+          </div>
+          <div v-else-if="r === 'by'" class="tt-path-row">
+            <span class="tt-path-lab">{{ L.by }}</span>
+            <div class="tt-path-chips" role="group" :aria-label="L.by">
               <button
-                v-else class="tt-chip" type="button" :class="{ 'is-on': k === whenKind }"
-                :aria-pressed="k === whenKind ? 'true' : 'false'" @click="pickWhen(k)"
-              >{{ chipWord(k) }}</button>
-            </template>
+                v-for="m in modeOptions" :key="m" class="tt-chip" type="button"
+                :class="{ 'is-on': m === mode }" :aria-pressed="m === mode ? 'true' : 'false'"
+                @click="pickMode(m)"
+              >{{ L[m] }}</button>
+            </div>
           </div>
-        </div>
-        <div class="tt-path-row">
-          <span class="tt-path-lab">{{ L.end }}</span>
-          <div class="tt-path-chips" role="group" :aria-label="L.end">
-            <button
-              v-for="k in endOptions" :key="k" class="tt-chip" type="button"
-              :class="{ 'is-on': k === end }" :aria-pressed="k === end ? 'true' : 'false'"
-              @click="pickEnd(k)"
-            >{{ L[k] }}</button>
+          <div v-else-if="r === 'time'" class="tt-path-row">
+            <span class="tt-path-lab">{{ L.time }}</span>
+            <div class="tt-path-chips" role="group" :aria-label="L.time">
+              <button
+                v-for="m in minuteOptions" :key="m" class="tt-chip" type="button"
+                :class="{ 'is-on': m === minutes, 'is-dim': dim.has(m) }" :aria-pressed="m === minutes ? 'true' : 'false'"
+                @click="pickMinutes(m)"
+              >{{ m }} min</button>
+            </div>
           </div>
-        </div>
-        <slot name="end" :end="end" />
+          <div v-else-if="r === 'when'" class="tt-path-row">
+            <span class="tt-path-lab">{{ L.when }}</span>
+            <div class="tt-path-chips" role="group" :aria-label="L.when">
+              <template v-for="k in whenOptions" :key="k">
+                <label v-if="k !== 'now' && (k === whenKind || whenPicker)" class="tt-chip tt-path-when" :class="{ 'is-on': k === whenKind }">
+                  <span>{{ k === whenKind ? whenWord(k) : chipWord(k) }}</span>
+                  <input
+                    :ref="setTimeEl" class="tt-path-time" type="time" :value="k === whenKind ? whenValue : (whenValue || nextQuarter())" :aria-label="chipWord(k)"
+                    @pointerdown="freshTime(k, $event)" @click="tapTime(k, $event)" @change="onTime(k, $event)"
+                  >
+                </label>
+                <button
+                  v-else class="tt-chip" type="button" :class="{ 'is-on': k === whenKind }"
+                  :aria-pressed="k === whenKind ? 'true' : 'false'" @click="pickWhen(k)"
+                >{{ chipWord(k) }}</button>
+              </template>
+            </div>
+          </div>
+          <template v-else>
+            <div class="tt-path-row">
+              <span class="tt-path-lab">{{ L.end }}</span>
+              <div class="tt-path-chips" role="group" :aria-label="L.end">
+                <button
+                  v-for="k in endShown" :key="k" class="tt-chip" type="button"
+                  :class="{ 'is-on': k === end }" :aria-pressed="k === end ? 'true' : 'false'"
+                  @click="pickEnd(k)"
+                >{{ L[k] }}</button>
+              </div>
+            </div>
+            <slot name="end" :end="end" />
+          </template>
+        </template>
 
         <div v-if="sum" class="tt-path-sum" :class="{ 'is-busy': busy }" aria-live="polite">
           <template v-if="sum.head">
@@ -82,7 +96,7 @@
           <span v-for="u in clocksLine" :key="u" class="tt-path-clocks">{{ u }}</span>
         </div>
 
-        <ol v-if="rows.length || addLi.length" ref="listEl" class="tt-path-stops">
+        <ol v-if="rows.length || addLi.length || finListed" ref="listEl" class="tt-path-stops">
           <template v-for="r in rows" :key="r.id">
             <li
               v-if="r.via" class="is-via" :class="{ 'is-drag': !!drag && drag.from === r.via.i }"
@@ -160,9 +174,10 @@
  * is Home, the title, then Back, with no chevrons; Home emits home, Back emits close and takes the
  * open focus. Unset, the head is 1.2.0's markup exactly.
  * Slots: map ({ plan, rows }), end ({ end }: after the End chips, the app's destination search), rarity
- * ({ stop }: the app's rarity chip; the rarity word by default), add ({ close }, 1.8.0, below).
+ * ({ stop }: the app's rarity chip; the rarity word by default), add ({ close }, 1.8.0, below), to (1.11.0,
+ * below: the app's destination search in the To row).
  * Emits: close, home (labels.home set), minutes (m), end (kind), start (plan), card (key); 1.8.0: mode,
- * when, move, remove, add-open, add-close.
+ * when, move, remove, add-open, add-close; 1.11.0: no-destination (true or false).
  *
  * Summary: timed (timing 'mapbox' or 'route') reads walking minutes, distance and "N of M"; an
  * estimate reads distance and "N of M". Each leg's minutes round on the running total, at least 1,
@@ -220,6 +235,26 @@
  *   record's clock.startAt and startAt plus totals.totalMin (the outing with its minutes at the
  *   stops), rounded up. It reads the record only; the start is whatever the planner (or the app)
  *   solved. The serif number stays the moving minutes.
+ *
+ * 1.11.0, each off until its prop is given, so a host that passes none of them gets 1.10.0's markup
+ * (test/vue/path1110gold.test.js):
+ * - whenPicker: every Leave at and Arrive by chip is a label.tt-path-when over its own input.tt-path-time,
+ *   picked or not (Now stays a button). A chip not picked reads "Leave at" or "Arrive by"; its input
+ *   holds the time set, or the next quarter hour, freshened on pointerdown, so one tap picks the chip
+ *   with that time (emits when) and opens the picker while the tap still counts (showPicker where the
+ *   browser has it; on iOS the tap's focus opens the wheel). A tap on the picked chip only opens it.
+ * - destinationFirst: a To row under From (div.tt-path-row.tt-path-to > span.tt-path-lab, then
+ *   div.tt-path-dest: the to slot, then label.tt-path-nodest holding input.tt-path-check, a checkbox,
+ *   and "No destination"), then By and When, with no Time or End row. A plan with no card on the way
+ *   reads as a trip: the summary's minutes, distance and "0 of N", the list with its finish row, the
+ *   clocks line with a time rule. tooFar reads the mode's words (labels farWalk, farRun, farBike;
+ *   transit keeps failed, "No route"), with no list and no clocks line. Start stays off with no card.
+ * - noDestination (read with destinationFirst): the check checked, the to slot gone, and Time and End
+ *   right under To (End without its Destination chip, the end slot after it), then By and When; the
+ *   summary is 1.10.0's. A tick emits no-destination with the box's new state, and the box keeps the
+ *   prop's state until the app passes the new one.
+ * - Labels to, noDestination, farWalk, farRun, farBike; classes tt-path-to, tt-path-dest,
+ *   tt-path-nodest, tt-path-check.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { durLabel, fmtDist } from '../core/dayMap.js'
@@ -239,9 +274,13 @@ const LABELS = {
   walkMin: 'walk {n} min', ride: 'Ride',
   // 1.9.0 (unmet's words changed with the clocks line; labels.stops is no longer read)
   unmet: 'Leave now · Arrive {t}', leaveArrive: 'Leave {a} · Arrive {b}',
+  // 1.11.0
+  to: 'To', noDestination: 'No destination', farWalk: 'Too far to walk', farRun: 'Too far to run', farBike: 'Too far to bike',
 }
 // The summary's word for each mode
 const MODE_WORD = { walk: 'walking', run: 'running', bike: 'biking', transit: 'byTransit' }
+// 1.11.0: a destination the mode cannot reach (transit keeps No route)
+const FAR_WORD = { walk: 'farWalk', run: 'farRun', bike: 'farBike', transit: 'failed' }
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -269,8 +308,12 @@ const props = defineProps({
   vias: { type: Array, default: null },
   stopsEditable: { type: Boolean, default: false },
   trips: { type: Array, default: null },
+  // 1.11.0 (above): each off by default
+  whenPicker: { type: Boolean, default: false },
+  destinationFirst: { type: Boolean, default: false },
+  noDestination: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close', 'home', 'minutes', 'end', 'start', 'card', 'mode', 'when', 'move', 'remove', 'add-open', 'add-close'])
+const emit = defineEmits(['close', 'home', 'minutes', 'end', 'start', 'card', 'mode', 'when', 'move', 'remove', 'add-open', 'add-close', 'no-destination'])
 
 const L = computed(() => ({ ...LABELS, ...props.labels }))
 const fill = (t, n) => String(t).replace('{n}', String(n))
@@ -329,7 +372,10 @@ const sum = computed(() => {
   if (props.failed) return { head: L.value.failed }
   const p = shown.value
   if (!p) return props.busy ? { head: L.value.planning } : null
-  if (none.value) {
+  if (none.value && destOn.value) {
+    // 1.11.0: a trip to a destination with no card on the way is still a trip; too far is the mode's
+    if (props.tooFar) return { head: farWord.value }
+  } else if (none.value) {
     if (props.tooFar) return { head: fill(L.value.far, props.minutes) }
     return { head: fill(L.value.none, props.minutes), wider: props.wider && props.wider.minutes ? props.wider : null }
   }
@@ -354,6 +400,7 @@ const dim = computed(() => {
 
 // 1.8.0: the summary's word follows the mode once the app offers modes
 const modeWord = computed(() => (props.modeOptions.length ? (L.value[MODE_WORD[props.mode]] || L.value.walking) : L.value.walking))
+const farWord = computed(() => L.value[FAR_WORD[props.modeOptions.length ? props.mode : 'walk']] || L.value.farWalk)
 
 // Times on the place's clock, as minutes past midnight
 const toMin = t => (typeof t === 'string' && /^\d{1,2}:\d{2}/.test(t) ? (+t.split(':')[0] % 24) * 60 + +t.split(':')[1].slice(0, 2) : null)
@@ -375,9 +422,19 @@ const nowMin = () => {
 // The next quarter hour after now: 2:07 PM is 2:15 PM, 2:15 PM is 2:30 PM
 const nextQuarter = () => toHHMM(((Math.floor(nowMin() / 15) + 1) * 15) % 1440)
 
-// The rows that show only when the app offers them (a v-for over one key or none, so an unset row leaves no mark)
-const byRow = computed(() => (props.modeOptions.length ? ['by'] : []))
-const whenRow = computed(() => (props.whenOptions.length ? ['when'] : []))
+// The rows in their order (a v-for over the keys shown, so an unset row leaves no mark): By when the app offers
+// modes, Time, When when it offers time rules, End. 1.11.0, destinationFirst: To first, then By and When; with No
+// destination checked, Time and End right under To, End without its Destination chip
+const destFirst = computed(() => !!props.destinationFirst)
+const destOn = computed(() => destFirst.value && !props.noDestination)
+const rowOrder = computed(() => {
+  const by = props.modeOptions.length ? ['by'] : []
+  const when = props.whenOptions.length ? ['when'] : []
+  if (!destFirst.value) return [...by, 'time', ...when, 'end']
+  return props.noDestination ? ['to', 'time', 'end', ...by, ...when] : ['to', ...by, ...when]
+})
+const toSlot = computed(() => (destOn.value ? ['to'] : []))
+const endShown = computed(() => (destFirst.value ? props.endOptions.filter(k => k !== 'destination') : props.endOptions))
 const addLi = computed(() => (props.stopsEditable ? ['add'] : []))
 
 // When: the chips, the picked one's time, the native picker
@@ -395,6 +452,28 @@ const openPicker = (ev) => {
   const el = (ev && ev.currentTarget) || timeEl.value
   if (!el || typeof el.showPicker !== 'function') return
   try { el.showPicker() } catch { /* no user activation, or the browser draws its own */ }
+}
+// 1.11.0, whenPicker: a tap on a Leave at or Arrive by not yet picked lands on its own time input. The input takes the
+// time set, or the next quarter hour as the tap starts; the tap picks the chip with that time and opens the picker
+// while the tap still counts as the player's (on iOS the tap's focus opens the wheel)
+const freshTime = (k, ev) => {
+  const el = ev && ev.currentTarget
+  if (!el || k === whenKind.value) return
+  el.value = whenValue.value || nextQuarter()
+}
+const tapTime = (k, ev) => {
+  if (k !== whenKind.value) {
+    const el = ev && ev.currentTarget
+    const m = toMin(el && el.value)
+    emit('when', { kind: k, time: m == null ? (whenValue.value || nextQuarter()) : toHHMM(m) })
+  }
+  openPicker(ev)
+}
+const pickNoDest = async (ev) => {
+  const el = ev && ev.target
+  emit('no-destination', !!(el && el.checked))
+  await nextTick()
+  if (el) el.checked = !!props.noDestination // the app's state stands
 }
 const pickMode = (m) => { if (m !== props.mode) emit('mode', m) }
 const pickWhen = async (k) => {
@@ -426,7 +505,7 @@ const unmetLine = computed(() => {
 // totals.totalMin (the outing, its minutes at the stops included), rounded up as an arrival is
 const clocksLine = computed(() => {
   const p = shown.value
-  if (!p || none.value || props.whenError || whenKind.value === 'now') return []
+  if (!p || (none.value && (!destOn.value || props.tooFar)) || props.whenError || whenKind.value === 'now') return []
   const c = p.clock
   if (!c || !Number.isFinite(c.startAt)) return []
   const total = Number(p.totals && p.totals.totalMin) || 0
@@ -481,6 +560,8 @@ const fin = computed(() => {
   const title = p.end.kind === 'start' ? L.value.start : (p.end.name || L.value.destination)
   return { title, leg: legText(finLeg.value, order.value.length), trip: tripAt(rows.value.length) }
 })
+// 1.11.0: with a destination first, a trip with no card on the way still lists its end
+const finListed = computed(() => destOn.value && !props.tooFar && !!fin.value)
 // The map's discs, in the list's numbering
 const mapRows = computed(() => rows.value.map(r => ({ n: r.n, kind: r.via ? 'via' : 'card', at: r.at || null })))
 

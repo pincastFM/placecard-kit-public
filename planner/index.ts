@@ -12,6 +12,8 @@ export type { TransitRouter, TransitRequest, TransitItinerary, TransitLeg, Trans
 // 1.10.0: how a transit path asks the router (solvePath's opts.transitAsk) and the walk estimate it uses
 export { TRANSIT_WALK } from './path/transit'
 export type { TransitAsk, TransitWalkFit } from './path/transit'
+// 1.11.0: the pace's cap on a path's cards (solvePath's opts.paceMin), as PathPlan.pace reports it
+export type { PaceRead } from './path/pace'
 export { MODES, meters, estMin, estM, reachM } from './path/geo'
 export type { PlanRequest, Candidate, PlanEnd, ItineraryRecord, ItineraryStop } from './path/types'
 export { solveDay, handToDay, dayCore, handEntry, DAY_DEFAULTS, DAY_HOURS, fullRules } from './day/index'
