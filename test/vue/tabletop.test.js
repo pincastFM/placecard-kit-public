@@ -243,6 +243,19 @@ describe('createTabletop', () => {
     expect(got.transit).toHaveLength(1)
     tt.dispose()
   })
+  it('plan, path, with a transitAsk (1.10.0): solvePath gets it beside the router, and a short leg is walked without asking', async () => {
+    const transit = vi.fn(async () => [])
+    const transitAsk = { walkUnderM: 5000 }
+    const tt = createTabletop(CONFIG({ app: 'treehopper', modes: { planning: { solver: 'path', transit, transitAsk } } }))
+    const base = PATH_CASES.find(x => x.name === 'a destination, planned, 40 min, streets at 1.2').req
+    const req = { ...base, mode: 'transit', candidates: [], when: { kind: 'leaveAt', tz: 'America/New_York', date: '2026-11-28', at: 600, now: Date.UTC(2026, 10, 28, 14, 0) } }
+    const got = await tt.plan(req)
+    expect(solvePath).toHaveBeenLastCalledWith(req, null, { transit, transitAsk })
+    expect(transit).not.toHaveBeenCalled()
+    expect(got.record.totals.timing).toBe('route')
+    expect(got.transit[0].legs[0]).toMatchObject({ mode: 'WALK', from: { name: 'Origin' }, to: { name: 'Destination' } })
+    tt.dispose()
+  })
   it('plan without a planning mode throws', () => {
     const tt = createTabletop(CONFIG({ modes: { collection: true } }))
     expect(() => tt.plan({})).toThrow(/no planning mode/)

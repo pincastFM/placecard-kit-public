@@ -10,6 +10,10 @@
 // it arrives and the stop's minutes are up; an arrive by is solved back from its time), and its
 // times are the record's: totals.timing 'route'. The rides themselves go beside the record (PathPlan
 // transit), never into its stops.
+//
+// 1.10.0: how the timer asks the router (TransitAsk), each part off until a host gives it: a leg
+// shorter than walkUnderM in a straight line is walked on an estimate of the router's own walks, and
+// not asked; an arrive by the router finds no way for is asked again as leave at (arriveByRetry).
 import { meters } from './geo'
 import type { LatLon, Leg, TimedWalk } from './types'
 import type { ResolvedWhen } from './when'
@@ -81,6 +85,57 @@ export interface TransitItinerary extends Leg {
 
 /** The host's transit router: one leg asked, the ways found (otpPlanToLegs' answer), best first or not */
 export type TransitRouter = (req: TransitRequest) => Promise<TransitItinerary[]>
+
+/** 1.10.0: a walk's estimate on the straight line between two points: seconds baseS + sPerM a metre,
+ *  the path's metres baseM + mPerM a metre */
+export interface TransitWalkFit {
+  baseS: number
+  sPerM: number
+  baseM: number
+  mPerM: number
+}
+
+/** 1.10.0: OpenTripPlanner's own walks, fitted on the straight line (535 walks from the New York and
+ *  San Francisco graphs, within 3 percent of OTP's total on each set): 23 s + 1.15 s a metre, the path
+ *  18 m + 1.31 m a metre. Used only when a TransitAsk asks for it. */
+export const TRANSIT_WALK: TransitWalkFit = { baseS: 23, sPerM: 1.15, baseM: 18, mPerM: 1.31 }
+
+/** 1.10.0: how the timer asks the router. Each part is off until it is given; with none (or no
+ *  TransitAsk) the router is asked as in 1.9.0, every leg, once. */
+export interface TransitAsk {
+  /** a leg shorter than this many metres in a straight line is walked on `walk`'s estimate and the
+   *  router is not asked: one WALK leg from 'Origin' to 'Destination', a straight line, leaving at the
+   *  time (arrive by: arriving at it), as otpPlanToLegs reads OTP's walks. 0 or null: every leg is asked */
+  walkUnderM?: number | null
+  /** the walk's estimate for those legs and for arriveByRetry's leads; TRANSIT_WALK when left out */
+  walk?: TransitWalkFit | null
+  /** an arrive by the router finds no way for is asked again as leave at, half the leg's walk before
+   *  the time, then a quarter more than its walk before it; a way that arrives by the time (with the
+   *  minute's grace every arrive by has) is kept, the one that leaves last. Without a way it throws, as
+   *  before. What an arrive by means does not change: only how a leg's way is found */
+  arriveByRetry?: boolean | null
+}
+
+/** A TransitAsk read: every part set, the walk's fit filled in */
+export interface TransitAskRead { walkUnderM: number | null; walk: TransitWalkFit; arriveByRetry: boolean }
+
+/** A TransitAsk as solvePath reads it, or null for none: throws naming the field it cannot read */
+export function readTransitAsk(how: unknown, where = 'transitAsk'): TransitAskRead | null {
+  if (how == null) return null
+  if (typeof how !== 'object' || Array.isArray(how)) throw new Error(`${where}: { walkUnderM?, walk?, arriveByRetry? }`)
+  const h = how as TransitAsk
+  const under = h.walkUnderM == null ? null : h.walkUnderM
+  if (under !== null && !(typeof under === 'number' && Number.isFinite(under) && under >= 0)) throw new Error(`${where}.walkUnderM: metres, a number 0 or more`)
+  let walk = TRANSIT_WALK
+  if (h.walk != null) {
+    const w = h.walk as any
+    const keys = ['baseS', 'sPerM', 'baseM', 'mPerM']
+    if (typeof w !== 'object' || !keys.every((k) => typeof w[k] === 'number' && Number.isFinite(w[k]) && w[k] >= 0)) throw new Error(`${where}.walk: { baseS, sPerM, baseM, mPerM }, each a number 0 or more`)
+    walk = { baseS: w.baseS, sPerM: w.sPerM, baseM: w.baseM, mPerM: w.mPerM }
+  }
+  if (h.arriveByRetry != null && typeof h.arriveByRetry !== 'boolean') throw new Error(`${where}.arriveByRetry: true or false`)
+  return { walkUnderM: under, walk, arriveByRetry: h.arriveByRetry === true }
+}
 
 // ── OpenTripPlanner 2.x ─────────────────────────────────────────────────────────
 
@@ -279,6 +334,31 @@ export interface TransitChain {
   endMs: number                      // when the line reaches its last point
 }
 
+// a time as a request names it: to the second
+const toSecond = (ms: number) => Math.floor(ms / 1000) * 1000
+const walkSOf = (fit: TransitWalkFit, d: number) => Math.round(fit.baseS + fit.sPerM * d)
+
+// 1.10.0: a leg walked without asking the router (TransitAsk.walkUnderM), in the shape otpPlanToLegs
+// reads OTP's walks; it leaves at the time asked, to the second (arrive by: it arrives then)
+function walkedTrip(from: LatLon, to: LatLon, ms: number, arriveBy: boolean, fit: TransitWalkFit): TransitItinerary {
+  const d = meters(from, to)
+  const s = walkSOf(fit, d)
+  const m = Math.round(fit.baseM + fit.mPerM * d)
+  const at = toSecond(ms)
+  const startTime = arriveBy ? at - s * 1000 : at
+  const endTime = startTime + s * 1000
+  const geometry: [number, number][] = [[from.lon, from.lat], [to.lon, to.lat]]
+  const end = (p: LatLon, name: string): TransitPlace => ({ name, lat: p.lat, lon: p.lon, stop: null, stopId: null, platform: null })
+  const leg: TransitLeg = {
+    m, min: s / 60, mode: 'WALK', ride: false, route: null, headsign: null,
+    from: end(from, 'Origin'), to: end(to, 'Destination'), startTime, endTime, stops: 0, geometry, steps: [],
+  }
+  return { m, min: s / 60, startTime, endTime, walkM: m, waitMin: 0, transfers: 0, legs: [leg], geometry }
+}
+
+// arriveByRetry's leave-at asks: half the leg's walk before the time, then a quarter more than its walk
+const RETRY_LEADS = [0.5, 1.25]
+
 const hms = (ms: number, tz: string) => {
   const w = wallOf(ms, tz)
   return { date: w.date, time: `${String(Math.floor(w.min / 60)).padStart(2, '0')}:${String(w.min % 60).padStart(2, '0')}:${String(w.sec).padStart(2, '0')}` }
@@ -292,9 +372,10 @@ const hms = (ms: number, tz: string) => {
  * include the wait for its ride. noDwell: the points that take no minutes (the player's vias).
  * openEnd: the line ends at its last stop (an open end, no vias), so an arrive by holds the walk to be
  * over by the time: the last leg arrives by the time less that stop's minutes (endMs stays its arrival).
- * Throws when it has no time rule or a leg has no way, and the estimate stands.
+ * Throws when it has no time rule or a leg has no way, and the estimate stands. how (1.10.0): a
+ * TransitAsk as readTransitAsk returns it, or null to ask as 1.9.0 did.
  */
-export function transitTimer(router: TransitRouter, when: ResolvedWhen | null, dwellMin: number, noDwell: Set<LatLon>, openEnd = false) {
+export function transitTimer(router: TransitRouter, when: ResolvedWhen | null, dwellMin: number, noDwell: Set<LatLon>, openEnd = false, how: TransitAskRead | null = null) {
   // last: the line timed last; chains: every line timed, in order (plan.ts may keep an earlier one's stops)
   const state: { last: TransitChain | null; chains: TransitChain[] } = { last: null, chains: [] }
   const directions = async (points: LatLon[]): Promise<TimedWalk & { timing: 'route' }> => {
@@ -303,15 +384,30 @@ export function transitTimer(router: TransitRouter, when: ResolvedWhen | null, d
     const dwell = (i: number) => (i > 0 && i < n && !noDwell.has(points[i]) ? dwellMin * 60000 : 0)
     const trips: (TransitItinerary | null)[] = new Array(Math.max(0, n)).fill(null)
     const legs: Leg[] = new Array(Math.max(0, n)).fill(null).map(() => ({ m: 0, min: 0 }))
-    const ask = async (i: number, ms: number, arriveBy: boolean) => {
+    const ways = async (i: number, ms: number, arriveBy: boolean) => {
       const at = hms(ms, when.tz)
       const req: TransitRequest = { from: { lat: points[i].lat, lon: points[i].lon }, to: { lat: points[i + 1].lat, lon: points[i + 1].lon }, ...at, arriveBy, tz: when.tz }
       const found = (await router(req)) || []
-      const ok = found.filter((x) => x && Number.isFinite(x.startTime) && Number.isFinite(x.endTime) && x.endTime >= x.startTime)
+      return found.filter((x) => x && Number.isFinite(x.startTime) && Number.isFinite(x.endTime) && x.endTime >= x.startTime)
+    }
+    // arriving by: the one that leaves last and still arrives in time
+    const lastIn = (ok: TransitItinerary[], ms: number) => ok.filter((x) => x.endTime <= ms + 60000).reduce<TransitItinerary | null>((b, x) => (!b || x.startTime > b.startTime ? x : b), null)
+    const ask = async (i: number, ms: number, arriveBy: boolean) => {
+      const from = { lat: points[i].lat, lon: points[i].lon }
+      const to = { lat: points[i + 1].lat, lon: points[i + 1].lon }
+      if (how && how.walkUnderM !== null && meters(from, to) < how.walkUnderM) return walkedTrip(from, to, ms, arriveBy, how.walk)
+      const ok = await ways(i, ms, arriveBy)
       // leaving: the one that arrives first; arriving by: the one that leaves last and still arrives in time
-      const pick = arriveBy
-        ? ok.filter((x) => x.endTime <= ms + 60000).reduce<TransitItinerary | null>((b, x) => (!b || x.startTime > b.startTime ? x : b), null)
+      let pick = arriveBy
+        ? lastIn(ok, ms)
         : ok.reduce<TransitItinerary | null>((b, x) => (!b || x.endTime < b.endTime ? x : b), null)
+      if (!pick && arriveBy && how && how.arriveByRetry) {
+        const walkMs = walkSOf(how.walk, meters(from, to)) * 1000
+        for (const lead of RETRY_LEADS) {
+          pick = lastIn(await ways(i, toSecond(ms) - Math.ceil((lead * walkMs) / 1000) * 1000, false), ms)
+          if (pick) break
+        }
+      }
       if (!pick) throw new Error(`transit: no way for leg ${i + 1} of ${n}`)
       return pick
     }

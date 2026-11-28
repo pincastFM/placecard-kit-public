@@ -128,6 +128,8 @@ describe('ttConfigErrors', () => {
     ['a path solver with a bad directions', c => { c.modes.planning = { solver: 'path', directions: 'mapbox' } }, 'config.modes.planning.directions: a Directions function'],
     ['a path solver with a bad transit router (1.7.0)', c => { c.modes.planning = { solver: 'path', transit: 'otp' } }, 'config.modes.planning.transit: a TransitRouter function'],
     ['a transit router on the day solver', c => { c.modes.planning = { solver: 'day', rules: {}, transit: async () => [] } }, 'config.modes.planning.transit: not a key here'],
+    ['a path solver with a transitAsk that is not an object (1.10.0)', c => { c.modes.planning = { solver: 'path', transit: async () => [], transitAsk: 400 } }, 'config.modes.planning.transitAsk: { walkUnderM?, walk?, arriveByRetry? } (1.10.0)'],
+    ['a transitAsk on the day solver', c => { c.modes.planning = { solver: 'day', rules: {}, transitAsk: {} } }, 'config.modes.planning.transitAsk: not a key here'],
     ['a table width that is not one', c => { c.table.widths = { phone: 0, laptop: 150 } }, 'config.table.widths.phone: a width in px'],
     ['a table only that is not a function', c => { c.table.only = true }, 'config.table.only: a function of a card'],
     ['a group label for no group', c => { c.labels.groups = { genus: 'Genus' } }, 'config.labels.groups.genus: not a group'],

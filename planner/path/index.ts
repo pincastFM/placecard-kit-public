@@ -15,8 +15,8 @@ import { planVias, viaAnchors, viaInReach, viaPoints } from './vias'
 import type { Via, ViaPass, ViaPoint } from './vias'
 import { clockAt, resolveWhen, unmetError } from './when'
 import type { PlanWhen, ResolvedWhen } from './when'
-import { transitTimer } from './transit'
-import type { TransitChain, TransitItinerary, TransitRouter } from './transit'
+import { readTransitAsk, transitTimer } from './transit'
+import type { TransitAsk, TransitAskRead, TransitChain, TransitItinerary, TransitRouter } from './transit'
 
 export { planItinerary, PLAN_VERSION } from './plan'
 
@@ -53,6 +53,9 @@ export interface PathRequest extends PlanRequest {
 export interface PathOptions {
   /** times a transit path, leg by leg (otpPlanToLegs over the host's own OTP call) */
   transit?: TransitRouter | null
+  /** 1.10.0: how a transit path asks that router (TransitAsk: walk the short legs, ask an arrive by
+   *  with no way again as leave at); each part off until given, and with none it asks as 1.9.0 did */
+  transitAsk?: TransitAsk | null
 }
 
 /**
@@ -73,6 +76,10 @@ export interface PathOptions {
  * walk is over by the time, and the earliest arrival is when it is over. Transit picks its cards at
  * the walk's pace, then, when the rides ran faster and time is left, picks again at their pace and
  * keeps that plan when the router's times fit (refill, at most REFILL_ROUNDS lines more).
+ *
+ * 1.10.0: opts.transitAsk tells the transit timer how to ask the router (TransitAsk): legs under
+ * walkUnderM metres walked on an estimate without asking, an arrive by with no way asked again as
+ * leave at. With none the router is asked as in 1.9.0, and the plans are 1.9.0's.
  */
 export async function solvePath(req: PathRequest, directions: NamedDirections | Directions | null, opts: PathOptions = {}): Promise<PathPlan> {
   const mode: Mode = req.mode == null ? 'walk' : req.mode
@@ -81,13 +88,14 @@ export async function solvePath(req: PathRequest, directions: NamedDirections | 
   const when = req.when == null ? null : resolveWhen(req.when, req.minutes)
   const transitRouter = mode === 'transit' && opts && opts.transit ? opts.transit : null
   if (transitRouter && typeof transitRouter !== 'function') throw new Error('opts.transit: a TransitRouter function')
+  const how = readTransitAsk(opts ? opts.transitAsk : null, 'opts.transitAsk')
   // an open end with no vias ends at its last stop, whose minutes count: an arrive by is over by then
   const openEnd = !!req.end && req.end.kind === 'open' && !vias.length
   const noDwell = new Set(vias.map((v) => v.at))
 
   // The street timing for the mode: walk and bike, the adapter as given (1.6.2's); run, the walk's
   // streets at the running pace; transit, the router, leg by leg
-  const newTimer = () => transitTimer(transitRouter as TransitRouter, when, req.dwellMin, noDwell, openEnd)
+  const newTimer = () => transitTimer(transitRouter as TransitRouter, when, req.dwellMin, noDwell, openEnd, how)
   let timer: Timer | null = null
   let base: NamedDirections | Directions | null = directions
   if (mode === 'run') base = directions ? runOnWalk(directions) : null
@@ -118,7 +126,7 @@ export async function solvePath(req: PathRequest, directions: NamedDirections | 
     // an arrive by whose start comes before now (on the clock's whole minutes) cannot be made
     if (when.kind === 'arriveBy' && Math.floor(startMs / 60000) < Math.floor(when.nowMs / 60000)) {
       const earliest = rides && transitRouter
-        ? await leaveNowEnd(transitRouter, when, req.dwellMin, noDwell, rides.points, openEnd)
+        ? await leaveNowEnd(transitRouter, when, req.dwellMin, noDwell, rides.points, openEnd, how)
         : when.nowMs + endMin * 60000
       throw unmetError(when, earliest)
     }
@@ -291,9 +299,9 @@ function earlierChain(chains: TransitChain[], points: LatLon[], r: ItineraryReco
 // Leaving now, when the line through these points reaches its end by transit (an open end's: its
 // last stop's minutes up, so the walk is over); null when the router finds no way (for an arrive by
 // that cannot be made: what a host can offer instead)
-async function leaveNowEnd(router: TransitRouter, when: ResolvedWhen, dwellMin: number, noDwell: Set<LatLon>, points: LatLon[], openEnd: boolean): Promise<number | null> {
+async function leaveNowEnd(router: TransitRouter, when: ResolvedWhen, dwellMin: number, noDwell: Set<LatLon>, points: LatLon[], openEnd: boolean, how: TransitAskRead | null): Promise<number | null> {
   const now: ResolvedWhen = { kind: 'now', tz: when.tz, nowMs: when.nowMs, startMs: when.nowMs, deadlineMs: null, minutes: null }
-  const timer = transitTimer(router, now, dwellMin, noDwell, openEnd)
+  const timer = transitTimer(router, now, dwellMin, noDwell, openEnd, how)
   try {
     await timer.directions(points)
   } catch {
