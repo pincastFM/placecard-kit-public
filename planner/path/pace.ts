@@ -17,7 +17,7 @@
 // more than the cap the solver is handed only its first `cap` cards: the plan is then the one the
 // solver would make, stopped at `cap` cards. plan.ts stays Treehopper's file byte for byte, so the
 // two greedy steps are written again here, stopping at the cap.
-import { estMin, meters, reachM } from './geo'
+import { MODES, estMin, meters, reachM } from './geo'
 import type { Candidate, LatLon, Mode, PlanRequest } from './types'
 import { viaAnchors } from './vias'
 import type { ViaPoint } from './vias'
@@ -31,6 +31,8 @@ export interface PaceRead {
   base: 'timed' | 'estimate' | 'minutes'
   /** the most cards the plan may carry: floor(baseMin / paceMin) */
   cap: number
+  /** 1.12.0, with opts.paceSpaced on: the straight-line metres kept between any two of the cards */
+  gapM?: number
 }
 
 /** opts.paceMin as solvePath reads it: null when off (left out, null or 0); throws naming the field */
@@ -167,3 +169,130 @@ function detourM(anchors: LatLon[], p: LatLon): number {
 }
 
 const lineM = (pts: LatLon[]) => pts.slice(1).reduce((a, p, i) => a + meters(pts[i], p), 0)
+
+// 1.12.0: the pace, spaced (solvePath's opts.paceSpaced, read only with opts.paceMin on). The cap
+// alone lets the greedy order bunch its cards (the cheapest few in a block near the start, the rest
+// of the line bare), so with paceSpaced the solver is always handed a spaced pick, however small
+// the pool: no two of its cards are nearer each other than gapM metres in a straight line. The solver
+// takes them in whatever order it takes them (plan.ts's insertion or nearest next, vias.ts's line),
+// and as every pair is at least gapM apart, so is every card's leg from the card before it, and the
+// streets are never shorter than the straight line.
+//
+// gapM = paceMin x the mode's metres a minute x SPACE_MARGIN. The margin: a street service walks a
+// little faster than the planner's 80 m a minute (Mapbox about 85, x1.065), and a host that shows
+// whole minutes on a running total shows a leg as its minutes rounded either way (a leg needs about
+// 7.5 minutes to show 7, x1.07). A walk at 7 minutes a card keeps 7 x 80 x 1.15 = 644 m between cards.
+// Transit counts the line straight too: the minutes on a ride between two cards are not taken off.
+//
+// How it picks:
+// - A line (a destination, or the player's own stops): the line is cut into `cap` stretches of equal
+//   length, each card placed on it where it comes nearest. In each stretch, start to end, the card
+//   that adds the least to the line and is at least gapM from every card picked so far. At most one
+//   a stretch, so the cards run the length of the line, one each paceMin minutes or so.
+// - No line (an open end, or back to the start, the request's minutes counted): from the start, the
+//   nearest card (at any distance), then the nearest to it at least gapM from every card picked, and
+//   so on to the cap, so the cards spread over about the minutes asked for.
+
+/** 1.12.0: the share over the mode's pace that a spaced pick keeps between its cards */
+export const SPACE_MARGIN = 1.15
+
+/** opts.paceSpaced as solvePath reads it: false when off (left out, null or false); throws naming the field */
+export function readPaceSpaced(v: unknown, where = 'opts.paceSpaced'): boolean {
+  if (v == null || v === false) return false
+  if (v !== true) throw new Error(`${where}: true or false (left out, null or false: off)`)
+  return true
+}
+
+/** The straight-line metres a spaced pick keeps between any two of its cards */
+export const gapOf = (paceMin: number, mode: Mode) => paceMin * MODES[mode].mPerMin * SPACE_MARGIN
+
+/**
+ * 1.12.0: the candidates to hand the solver with paceSpaced on: at most `cap` cards, no two nearer
+ * each other than gapM, in the pool's order (the order pickOne leaves them in). Always a pick, even
+ * when the pool is no larger than the cap. Planned order only; a fixed or placed order comes back as given.
+ */
+export function spaceCandidates(req: PlanRequest, vias: ViaPoint[], cap: number, gapM: number): Candidate[] {
+  if (req.order !== 'planned') return req.candidates
+  const { start, mode, dwellMin: dwell, minutes: T } = req
+  let pool: Candidate[]
+  let line: LatLon[] | null
+  if (vias.length) {
+    const { anchors } = viaAnchors(req, vias)
+    pool = pickOnLine(req.candidates, anchors, T, mode, dwell)
+    line = anchors
+  } else {
+    const endAt: LatLon | null = req.end.kind === 'start' ? start : req.end.kind === 'destination' ? req.end.at || null : null
+    if (req.end.kind === 'destination' && !endAt) return req.candidates // the solver throws for it
+    pool = pickOne(req.candidates, start, endAt, T, mode, dwell)
+    line = req.end.kind === 'destination' ? [start, endAt as LatLon] : null
+  }
+  const picked = new Set(line ? spacedOnLine(pool, line, cap, gapM) : spacedFromStart(pool, start, cap, gapM))
+  return pool.filter((c) => picked.has(c))
+}
+
+const farFromAll = (c: Candidate, picked: Candidate[], gapM: number) => picked.every((p) => meters(p.place, c.place) >= gapM)
+
+// No line: the nearest card to the start at any distance, then the nearest to the card before it that
+// is at least gapM from every card picked, to the cap (plan.ts nearestNext's ties: the first in the pool)
+function spacedFromStart(pool: Candidate[], a: LatLon, cap: number, gapM: number): Candidate[] {
+  const left = pool.slice()
+  const out: Candidate[] = []
+  let cur = a
+  while (out.length < cap) {
+    let j = -1
+    let dj = Infinity
+    left.forEach((c, i) => {
+      if (!farFromAll(c, out, gapM)) return
+      const d = meters(cur, c.place)
+      if (d < dj) { dj = d; j = i }
+    })
+    if (j < 0) break
+    const [c] = left.splice(j, 1)
+    out.push(c)
+    cur = c.place
+  }
+  return out
+}
+
+// A line: `cap` stretches of equal length; in each, start to end, the card that adds the least to the
+// line (as pickOnLine and insertion weigh it, ties to the first in the pool) and is at least gapM from
+// every card picked so far
+function spacedOnLine(pool: Candidate[], line: LatLon[], cap: number, gapM: number): Candidate[] {
+  if (cap <= 0 || !pool.length) return []
+  const total = lineM(line)
+  const placed = pool.map((c, i) => {
+    const s = alongM(line, c.place)
+    const k = total > 0 ? Math.min(cap - 1, Math.max(0, Math.floor((s / total) * cap))) : 0
+    return { c, i, k, add: detourM(line, c.place) }
+  })
+  const out: Candidate[] = []
+  for (let k = 0; k < cap; k++) {
+    const here = placed.filter((p) => p.k === k).sort((x, y) => x.add - y.add || x.i - y.i)
+    const take = here.find((p) => farFromAll(p.c, out, gapM))
+    if (take) out.push(take.c)
+  }
+  return out
+}
+
+// Where a point comes nearest the line, as metres along it from its first point (a flat frame on each
+// piece, as meters() measures it; the first piece of the nearest ones)
+function alongM(line: LatLon[], p: LatLon): number {
+  let best = { d: Infinity, s: 0 }
+  let run = 0
+  for (let i = 0; i < line.length - 1; i++) {
+    const a = line[i]
+    const b = line[i + 1]
+    const kx = 111320 * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180)
+    const bx = (b.lon - a.lon) * kx
+    const by = (b.lat - a.lat) * 110540
+    const px = (p.lon - a.lon) * kx
+    const py = (p.lat - a.lat) * 110540
+    const len2 = bx * bx + by * by
+    const t = len2 > 0 ? Math.min(1, Math.max(0, (px * bx + py * by) / len2)) : 0
+    const d = Math.hypot(px - t * bx, py - t * by)
+    const seg = meters(a, b)
+    if (d < best.d) best = { d, s: run + t * seg }
+    run += seg
+  }
+  return best.s
+}

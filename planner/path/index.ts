@@ -17,7 +17,7 @@ import { clockAt, resolveWhen, unmetError } from './when'
 import type { PlanWhen, ResolvedWhen } from './when'
 import { readTransitAsk, transitTimer } from './transit'
 import type { TransitAsk, TransitAskRead, TransitChain, TransitItinerary, TransitRouter } from './transit'
-import { baseLine, capCandidates, capOf, estimateMin, readPaceMin } from './pace'
+import { baseLine, capCandidates, capOf, estimateMin, gapOf, readPaceMin, readPaceSpaced, spaceCandidates } from './pace'
 import type { PaceRead } from './pace'
 
 export { planItinerary, PLAN_VERSION } from './plan'
@@ -32,7 +32,8 @@ export interface PathPlan {
    *  first point, on to the end; vias count as points), null for a leg between two points at the
    *  same place. null when the router did not time the plan (none given, or it failed). */
   transit?: (TransitItinerary | null)[] | null
-  /** 1.11.0, with opts.paceMin on and a planned order: the minutes counted and the cap they gave */
+  /** 1.11.0, with opts.paceMin on and a planned order: the minutes counted and the cap they gave
+   *  (1.12.0, with opts.paceSpaced on as well: and gapM, the metres kept between the cards) */
   pace?: PaceRead
 }
 
@@ -65,6 +66,11 @@ export interface PathOptions {
    *  plan is; with no destination and no stops, the request's minutes. Planned order only; off when
    *  left out, null or 0, and with it off the plans are 1.10.0's */
   paceMin?: number | null
+  /** 1.12.0, read only with paceMin on: the cards kept apart as well as capped, no two nearer each other
+   *  than paceMin x the mode's metres a minute x 1.15 in a straight line (pace.ts, spaceCandidates); on a
+   *  line, at most one in each of the cap's equal stretches. Off when left out, null or false, and with it
+   *  off the plans are 1.11.0's */
+  paceSpaced?: boolean | null
 }
 
 /**
@@ -94,6 +100,11 @@ export interface PathOptions {
  * one the solver would make, stopped at that many cards, and its transit refill picks again among no
  * more than that many. Counting a line times it once more (the adapter, or the router on a timer of
  * its own). The count comes back as PathPlan.pace. Left out, null or 0: 1.10.0's plans and calls.
+ *
+ * 1.12.0: opts.paceSpaced, with paceMin on, hands the solver a spaced pick (pace.ts spaceCandidates)
+ * in place of the first cards of its order, always, and the transit refill picks spaced too: no two
+ * cards nearer each other than gapOf(paceMin, mode) metres, so no leg from one card to the next is
+ * under paceMin minutes. PathPlan.pace adds gapM. Left out, null or false: 1.11.0's plans and calls.
  */
 export async function solvePath(req: PathRequest, directions: NamedDirections | Directions | null, opts: PathOptions = {}): Promise<PathPlan> {
   const mode: Mode = req.mode == null ? 'walk' : req.mode
@@ -104,6 +115,7 @@ export async function solvePath(req: PathRequest, directions: NamedDirections | 
   if (transitRouter && typeof transitRouter !== 'function') throw new Error('opts.transit: a TransitRouter function')
   const how = readTransitAsk(opts ? opts.transitAsk : null, 'opts.transitAsk')
   const paceMin = readPaceMin(opts ? opts.paceMin : null)
+  const spaced = readPaceSpaced(opts ? opts.paceSpaced : null) && paceMin !== null
   // an open end with no vias ends at its last stop, whose minutes count: an arrive by is over by then
   const openEnd = !!req.end && req.end.kind === 'open' && !vias.length
   const noDwell = new Set(vias.map((v) => v.at))
@@ -122,15 +134,18 @@ export async function solvePath(req: PathRequest, directions: NamedDirections | 
   // a request that names nothing new goes to planItinerary as it came
   const asked: PlanRequest = when ? { ...req, mode, minutes: when.minutes } : mode === req.mode ? req : { ...req, mode }
   // 1.11.0: the pace's cap, and the solver handed only the cards it may carry
-  const pace = paceMin !== null && asked.order === 'planned'
+  const counted = paceMin !== null && asked.order === 'planned'
     ? await paceOf(paceMin, req.minutes, asked, vias, mode, base, transitRouter ? newTimer : null)
     : null
-  const planned: PlanRequest = pace ? { ...asked, candidates: capCandidates(asked, vias, pace.cap), wanted: wantedOf(asked) } : asked
+  // 1.12.0: spaced as well, the metres kept between the cards beside the count
+  const pace: PaceRead | null = counted && spaced ? { ...counted, gapM: gapOf(counted.paceMin, mode) } : counted
+  const pick = (q: PlanRequest, p: PaceRead) => (p.gapM != null ? spaceCandidates(q, vias, p.cap, p.gapM) : capCandidates(q, vias, p.cap))
+  const planned: PlanRequest = pace ? { ...asked, candidates: pick(asked, pace), wanted: wantedOf(asked) } : asked
   let line = await planLine(planned, vias, base, timer)
   // transit: the cards were picked at the walk's pace; when the rides ran faster and left time, the
   // plan is picked again at their pace (refill)
   if (timer && asked.minutes !== null && line.rides && asked.minutes - line.record.totals.totalMin >= asked.dwellMin) {
-    line = await refill(line, asked, vias, when, newTimer, pace ? pace.cap : null)
+    line = await refill(line, asked, vias, when, newTimer, pace ? (q) => pick(q, pace) : null)
   }
   const { record, geometry, passes, rides, named, timingError } = line
 
@@ -279,7 +294,7 @@ const REFILL_RATIO = 0.9
 // and times those cards once, uncut, in the order the pick put them in (the same greedy order: the
 // pick's cards are a subset of its pool). It keeps a line only when the router timed it, it fits
 // the time, every card picked is on it, an arrive by still leaves after now, and it has more stops.
-async function refill(first: Line, asked: PlanRequest, vias: ViaPoint[], when: ResolvedWhen | null, newTimer: () => Timer, cap: number | null = null): Promise<Line> {
+async function refill(first: Line, asked: PlanRequest, vias: ViaPoint[], when: ResolvedWhen | null, newTimer: () => Timer, cap: ((q: PlanRequest) => Candidate[]) | null = null): Promise<Line> {
   const T = asked.minutes as number
   const wanted = asked.wanted ?? new Set(asked.candidates.map((c) => c.card)).size
   let best = first
@@ -292,8 +307,9 @@ async function refill(first: Line, asked: PlanRequest, vias: ViaPoint[], when: R
     if (!(est > 0) || !(rode / est < REFILL_RATIO)) break
     const r = Math.max(rode / est, 0.01)
     let scaled: PlanRequest = { ...asked, minutes: T / r, dwellMin: asked.dwellMin / r }
-    // 1.11.0: the pace's cap holds on the pick again too, on the pool at the rides' pace
-    if (cap !== null) scaled = { ...scaled, candidates: capCandidates(scaled, vias, cap), wanted }
+    // 1.11.0: the pace's cap holds on the pick again too, on the pool at the rides' pace (1.12.0: spaced
+    // as well with paceSpaced on; the metres kept between the cards are the same at any pace)
+    if (cap !== null) scaled = { ...scaled, candidates: cap(scaled), wanted }
     const pick = vias.length ? (await planVias(scaled, vias, null)).record : (await planItinerary(scaled, null)).record
     if (pick.stops.length <= best.record.stops.length) break
     const cards = new Set<string>()
