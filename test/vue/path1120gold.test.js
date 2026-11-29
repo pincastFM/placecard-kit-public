@@ -43,7 +43,10 @@ const FIRST = { ...ON, destinationFirst: true, end: 'destination' }
 const PICK = { ...FIRST, whenPicker: true }
 const SLOTS = { to: '<i class="x-to">search</i>', end: '<i class="x-end">end search</i>' }
 // the inputs' values are the browser's: the markup leaves them out, and the scene's times line records them
-const markup = s => s.replace(/(<input\b[^>]*?) value="[^"]*"/g, '$1')
+// Vue 3.5 also writes a checked box's attribute (checked=""), where 3.3.4 sets the property alone (CI run
+// 46208117968): the markup drops it, and each scene's No destination box is checked on its own (lastCheck)
+const markup = s => s.replace(/(<input\b[^>]*?) value="[^"]*"/g, '$1').replace(/(<input\b[^>]*?) checked=""/g, '$1')
+let lastCheck = null
 
 afterEach(() => {
   vi.useRealTimers()
@@ -64,6 +67,8 @@ const mountAt = async (props = {}, slots) => {
 const record = (w) => {
   const go = w.find('.tt-path-go')
   const times = w.findAll('input.tt-path-time').map(i => i.element.value)
+  const box = w.find('input.tt-path-check')
+  lastCheck = box.exists() ? box.element.checked : null
   const s = markup(w.find('.tt-path').html())
     + `\n<!-- start ${go.exists() ? (go.element.disabled ? 'off' : 'on') : 'none'}; times ${JSON.stringify(times)}; when ${JSON.stringify(w.emitted('when') || [])}; start-emits ${(w.emitted('start') || []).length} -->\n`
   w.unmount()
@@ -132,6 +137,8 @@ describe('1.12.0 unset: each scene is 1.11.0\'s markup and times, byte for byte'
       const file = resolve(GOLD, `${name}.html`)
       if (process.env.P1120_WRITE) { mkdirSync(GOLD, { recursive: true }); writeFileSync(file, out) }
       expect(out).toBe(readFileSync(file, 'utf8'))
+      if (name.startsWith('nodest')) expect(lastCheck).toBe(true)
+      else expect(lastCheck).not.toBe(true)
     })
   }
 })
