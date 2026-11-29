@@ -55,7 +55,7 @@
                 <label v-if="k !== 'now' && (k === whenKind || whenPicker)" class="tt-chip tt-path-when" :class="{ 'is-on': k === whenKind }">
                   <span>{{ k === whenKind ? whenWord(k) : chipWord(k) }}</span>
                   <input
-                    :ref="setTimeEl" class="tt-path-time" type="time" :value="k === whenKind ? whenValue : (whenValue || nextQuarter())" :aria-label="chipWord(k)"
+                    :ref="setTimeEl" class="tt-path-time" type="time" :value="k === whenKind ? whenValue : (whenValue || firstTime(k))" :aria-label="chipWord(k)"
                     @pointerdown="freshTime(k, $event)" @click="tapTime(k, $event)" @change="onTime(k, $event)"
                   >
                 </label>
@@ -248,13 +248,25 @@
  *   and "No destination"), then By and When, with no Time or End row. A plan with no card on the way
  *   reads as a trip: the summary's minutes, distance and "0 of N", the list with its finish row, the
  *   clocks line with a time rule. tooFar reads the mode's words (labels farWalk, farRun, farBike;
- *   transit keeps failed, "No route"), with no list and no clocks line. Start stays off with no card.
+ *   transit keeps failed, "No route"), with no list and no clocks line. Start stays off with no card
+ *   (1.12.0's startEmpty turns it on for the trip).
  * - noDestination (read with destinationFirst): the check checked, the to slot gone, and Time and End
  *   right under To (End without its Destination chip, the end slot after it), then By and When; the
  *   summary is 1.10.0's. A tick emits no-destination with the box's new state, and the box keeps the
  *   prop's state until the app passes the new one.
  * - Labels to, noDestination, farWalk, farRun, farBike; classes tt-path-to, tt-path-dest,
  *   tt-path-nodest, tt-path-check.
+ *
+ * 1.12.0, each off until its prop is given, so a host that passes neither gets 1.11.0's markup and times
+ * (test/vue/path1120gold.test.js):
+ * - startEmpty (read with destinationFirst and a destination, not noDestination): a trip with no card on
+ *   the way enables Start (it emits start with the plan as before), so the trip itself is the answer.
+ *   Not while busy, too far or failed; with No destination checked Start still needs a card.
+ * - arriveFit: Arrive by's first time (its chip not picked and no time set yet, the input's value, the
+ *   time a tap picks) is now plus the shown plan's totals.totalMin, rounded up, then the next quarter hour
+ *   after that, so the plan behind the picker is one the player can make. Leave at keeps the next quarter
+ *   hour; a time already set still carries over from the other chip; with no plan shown it is the next
+ *   quarter hour.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { durLabel, fmtDist } from '../core/dayMap.js'
@@ -312,6 +324,9 @@ const props = defineProps({
   whenPicker: { type: Boolean, default: false },
   destinationFirst: { type: Boolean, default: false },
   noDestination: { type: Boolean, default: false },
+  // 1.12.0 (above): each off by default
+  startEmpty: { type: Boolean, default: false },
+  arriveFit: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'home', 'minutes', 'end', 'start', 'card', 'mode', 'when', 'move', 'remove', 'add-open', 'add-close', 'no-destination'])
 
@@ -421,6 +436,15 @@ const nowMin = () => {
 }
 // The next quarter hour after now: 2:07 PM is 2:15 PM, 2:15 PM is 2:30 PM
 const nextQuarter = () => toHHMM(((Math.floor(nowMin() / 15) + 1) * 15) % 1440)
+// A Leave at or Arrive by chip's first time, when no time is set yet: the next quarter hour. 1.12.0, arriveFit:
+// Arrive by's is now plus the trip as planned (the shown plan's totals.totalMin, rounded up), then the next quarter
+// hour after that, so the plan behind the picker is one the player can make. Leave at keeps the next quarter hour
+const firstTime = (k) => {
+  const p = shown.value
+  if (k !== 'by' || !props.arriveFit || !p) return nextQuarter()
+  const trip = Math.ceil(Number(p.totals && p.totals.totalMin) || 0)
+  return toHHMM(((Math.floor((nowMin() + trip) / 15) + 1) * 15) % 1440)
+}
 
 // The rows in their order (a v-for over the keys shown, so an unset row leaves no mark): By when the app offers
 // modes, Time, When when it offers time rules, End. 1.11.0, destinationFirst: To first, then By and When; with No
@@ -459,13 +483,13 @@ const openPicker = (ev) => {
 const freshTime = (k, ev) => {
   const el = ev && ev.currentTarget
   if (!el || k === whenKind.value) return
-  el.value = whenValue.value || nextQuarter()
+  el.value = whenValue.value || firstTime(k)
 }
 const tapTime = (k, ev) => {
   if (k !== whenKind.value) {
     const el = ev && ev.currentTarget
     const m = toMin(el && el.value)
-    emit('when', { kind: k, time: m == null ? (whenValue.value || nextQuarter()) : toHHMM(m) })
+    emit('when', { kind: k, time: m == null ? (whenValue.value || firstTime(k)) : toHHMM(m) })
   }
   openPicker(ev)
 }
@@ -478,7 +502,7 @@ const pickNoDest = async (ev) => {
 const pickMode = (m) => { if (m !== props.mode) emit('mode', m) }
 const pickWhen = async (k) => {
   if (k === whenKind.value) return
-  const time = k === 'now' ? null : (whenValue.value || nextQuarter())
+  const time = k === 'now' ? null : (whenValue.value || firstTime(k))
   emit('when', { kind: k, time })
   if (k === 'now') return
   await nextTick()
@@ -633,7 +657,10 @@ const left = computed(() => {
   })
 })
 
-const canStart = computed(() => stops.value.length > 0 && !props.busy)
+// Start needs a card on the way. 1.12.0, startEmpty: with a destination first and one set, a trip with no card on the
+// way starts too (the trip is the answer), unless it is too far or failed; No destination keeps needing a card
+const tripOnly = computed(() => !!props.startEmpty && destOn.value && none.value && !!shown.value.finish && !props.tooFar)
+const canStart = computed(() => (stops.value.length > 0 || tripOnly.value) && !props.busy)
 const pickMinutes = (m) => { if (m !== props.minutes) emit('minutes', m) }
 const pickEnd = (k) => { if (k !== props.end) emit('end', k) }
 
