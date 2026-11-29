@@ -33,6 +33,12 @@ export interface PaceRead {
   cap: number
   /** 1.12.0, with opts.paceSpaced on: the straight-line metres kept between any two of the cards */
   gapM?: number
+  /** 1.13.0, with opts.paceArrive on as well: the fewest minutes on the estimate a leg from one card to the next
+   *  may take, (paceMin - dwellMin) x ARRIVE_MARGIN, so arriving at one card to arriving at the next, its stop
+   *  included, takes paceMin or more; gapM is then this leg's straight-line metres */
+  legMin?: number
+  /** 1.13.0, with opts.paceAddMin on as well, on a line: the most minutes on the estimate a card may add to the trip */
+  addMin?: number
 }
 
 /** opts.paceMin as solvePath reads it: null when off (left out, null or 0); throws naming the field */
@@ -211,7 +217,7 @@ export const gapOf = (paceMin: number, mode: Mode) => paceMin * MODES[mode].mPer
  * each other than gapM, in the pool's order (the order pickOne leaves them in). Always a pick, even
  * when the pool is no larger than the cap. Planned order only; a fixed or placed order comes back as given.
  */
-export function spaceCandidates(req: PlanRequest, vias: ViaPoint[], cap: number, gapM: number): Candidate[] {
+export function spaceCandidates(req: PlanRequest, vias: ViaPoint[], cap: number, gapM: number, addMin: number | null = null): Candidate[] {
   if (req.order !== 'planned') return req.candidates
   const { start, mode, dwellMin: dwell, minutes: T } = req
   let pool: Candidate[]
@@ -226,7 +232,9 @@ export function spaceCandidates(req: PlanRequest, vias: ViaPoint[], cap: number,
     pool = pickOne(req.candidates, start, endAt, T, mode, dwell)
     line = req.end.kind === 'destination' ? [start, endAt as LatLon] : null
   }
-  const picked = new Set(line ? spacedOnLine(pool, line, cap, gapM) : spacedFromStart(pool, start, cap, gapM))
+  const picked = new Set(line
+    ? (addMin !== null ? spacedOnTheWay(pool, line, cap, gapM, addMin, mode) : spacedOnLine(pool, line, cap, gapM))
+    : spacedFromStart(pool, start, cap, gapM))
   return pool.filter((c) => picked.has(c))
 }
 
@@ -277,7 +285,13 @@ function spacedOnLine(pool: Candidate[], line: LatLon[], cap: number, gapM: numb
 // Where a point comes nearest the line, as metres along it from its first point (a flat frame on each
 // piece, as meters() measures it; the first piece of the nearest ones)
 function alongM(line: LatLon[], p: LatLon): number {
-  let best = { d: Infinity, s: 0 }
+  return alongOf(line, p).s
+}
+
+// alongM, and whether the point lies past the line's end: its nearest piece is the last, and it comes
+// nearest that piece's line beyond the end (1.13.0)
+function alongOf(line: LatLon[], p: LatLon): { s: number; past: boolean } {
+  let best = { d: Infinity, s: 0, past: false }
   let run = 0
   for (let i = 0; i < line.length - 1; i++) {
     const a = line[i]
@@ -288,11 +302,98 @@ function alongM(line: LatLon[], p: LatLon): number {
     const px = (p.lon - a.lon) * kx
     const py = (p.lat - a.lat) * 110540
     const len2 = bx * bx + by * by
-    const t = len2 > 0 ? Math.min(1, Math.max(0, (px * bx + py * by) / len2)) : 0
+    const raw = len2 > 0 ? (px * bx + py * by) / len2 : 0
+    const t = Math.min(1, Math.max(0, raw))
     const d = Math.hypot(px - t * bx, py - t * by)
     const seg = meters(a, b)
-    if (d < best.d) best = { d, s: run + t * seg }
+    if (d < best.d) best = { d, s: run + t * seg, past: i === line.length - 2 && raw > 1 + 1e-9 }
     run += seg
   }
-  return best.s
+  return { s: best.s, past: best.past }
+}
+
+// 1.13.0: the pace, counted from arriving at one card to arriving at the next (opts.paceArrive), and a
+// line's cards kept on the way (opts.paceAddMin). Both are read only with opts.paceSpaced on.
+//
+// paceArrive: the gap is counted on the planner's estimate (the straight line x the mode's factor, at
+// its metres a minute), from arriving at one card to arriving at the next with the card's stop
+// included: the leg between them takes at least (paceMin - dwellMin) x ARRIVE_MARGIN minutes on the
+// estimate, and gapM is that leg's straight-line metres. A walk at 3.5 minutes a card with a 1-minute
+// stop keeps 2.5 x 1.04 = 2.6 minutes, 160 m, between cards. The margin: a whole-minute total shows a
+// leg rounded either way. As in 1.12.0 every pair is kept apart, not only cards next to each other, so
+// any order the solver takes them in keeps the gap.
+//
+// paceAddMin, on a line (a destination, or the player's own stops): the stretches are 1.12.0's, and
+// in each, start to end, the card kept is the one that adds the least to the trip planned so far, on
+// the estimate: est(prev -> card) + est(card -> next) - est(prev -> next), prev the start, a stop of
+// the player's own or the last card kept, whichever comes last before the card along the line, and
+// next the stop of the player's own or the end after it. A card is kept only when it adds paceAddMin
+// minutes or less and is at the gap or more from every card kept, and a card past the line's end is
+// never kept. The adds sum to the trip's added walking on the estimate (the stop's minutes are not in
+// them). No line: paceAddMin is not read, and the pick is the one from the start.
+
+/** 1.13.0: the share over paceMin less the stop that an arrival-to-arrival gap keeps on a leg */
+export const ARRIVE_MARGIN = 1.04
+
+/** opts.paceArrive as solvePath reads it: false when off (left out, null or false); throws naming the field */
+export function readPaceArrive(v: unknown, where = 'opts.paceArrive'): boolean {
+  if (v == null || v === false) return false
+  if (v !== true) throw new Error(`${where}: true or false (left out, null or false: off)`)
+  return true
+}
+
+/** opts.paceAddMin as solvePath reads it: null when off (left out, null or 0); throws naming the field */
+export function readPaceAddMin(v: unknown, where = 'opts.paceAddMin'): number | null {
+  if (v == null || v === 0) return null
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Error(`${where}: the most minutes a card may add, a number more than 0 (0 or null: off)`)
+  return v
+}
+
+/** 1.13.0: the fewest estimate minutes on a leg from one card to the next, arrival to arrival at paceMin with this stop */
+export const legMinOf = (paceMin: number, dwellMin: number) => Math.max(0, paceMin - dwellMin) * ARRIVE_MARGIN
+
+/** 1.13.0: the straight-line metres of a leg of legMinOf minutes on the mode's estimate */
+export const arriveGapOf = (paceMin: number, dwellMin: number, mode: Mode) => (legMinOf(paceMin, dwellMin) * MODES[mode].mPerMin) / MODES[mode].factor
+
+// A line, paceAddMin on: one card a stretch, start to end, the one that adds the least to the trip
+// planned so far, when it adds addMin minutes or less on the estimate, is at the gap from every card
+// kept, and is not past the line's end (ties to the first in the pool)
+function spacedOnTheWay(pool: Candidate[], line: LatLon[], cap: number, gapM: number, addMin: number, mode: Mode): Candidate[] {
+  if (cap <= 0 || !pool.length) return []
+  const total = lineM(line)
+  const placed = pool
+    .map((c, i) => {
+      const { s, past } = alongOf(line, c.place)
+      const k = total > 0 ? Math.min(cap - 1, Math.max(0, Math.floor((s / total) * cap))) : 0
+      return { c, i, k, s, past }
+    })
+    .filter((p) => !p.past)
+  // the trip planned so far: the line's points, then each card kept, in order along the line
+  const trip: { at: LatLon; s: number }[] = []
+  let run = 0
+  line.forEach((p, i) => {
+    if (i > 0) run += meters(line[i - 1], p)
+    trip.push({ at: p, s: run })
+  })
+  const est = (a: LatLon, b: LatLon) => estMin(meters(a, b), mode)
+  const out: Candidate[] = []
+  for (let k = 0; k < cap; k++) {
+    let best: { add: number; i: number; j: number; p: (typeof placed)[number] } | null = null
+    for (const p of placed) {
+      if (p.k !== k || !farFromAll(p.c, out, gapM)) continue
+      // the last point of the trip at or before the card along the line, and the one after it
+      let j = 0
+      for (let t = 1; t < trip.length - 1; t++) if (trip[t].s <= p.s) j = t
+      const a = trip[j].at
+      const b = trip[j + 1].at
+      const add = est(a, p.c.place) + est(p.c.place, b) - est(a, b)
+      if (add > addMin + 1e-9) continue
+      if (!best || add < best.add || (add === best.add && p.i < best.i)) best = { add, i: p.i, j, p }
+    }
+    if (best) {
+      out.push(best.p.c)
+      trip.splice(best.j + 1, 0, { at: best.p.c.place, s: best.p.s })
+    }
+  }
+  return out
 }

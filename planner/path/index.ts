@@ -17,7 +17,7 @@ import { clockAt, resolveWhen, unmetError } from './when'
 import type { PlanWhen, ResolvedWhen } from './when'
 import { readTransitAsk, transitTimer } from './transit'
 import type { TransitAsk, TransitAskRead, TransitChain, TransitItinerary, TransitRouter } from './transit'
-import { baseLine, capCandidates, capOf, estimateMin, gapOf, readPaceMin, readPaceSpaced, spaceCandidates } from './pace'
+import { arriveGapOf, baseLine, capCandidates, capOf, estimateMin, gapOf, legMinOf, readPaceAddMin, readPaceArrive, readPaceMin, readPaceSpaced, spaceCandidates } from './pace'
 import type { PaceRead } from './pace'
 
 export { planItinerary, PLAN_VERSION } from './plan'
@@ -71,6 +71,14 @@ export interface PathOptions {
    *  line, at most one in each of the cap's equal stretches. Off when left out, null or false, and with it
    *  off the plans are 1.11.0's */
   paceSpaced?: boolean | null
+  /** 1.13.0, read only with paceSpaced on: the gap counted on the estimate from arriving at one card to arriving at
+   *  the next, its stop included: no leg between two cards under (paceMin - dwellMin) x 1.04 minutes on the estimate
+   *  (pace.ts, arriveGapOf). Off when left out, null or false, and with it off the gap is 1.12.0's */
+  paceArrive?: boolean | null
+  /** 1.13.0, read only with paceSpaced on, on a line: in each stretch the card that adds the least to the trip planned
+   *  so far, kept only when it adds this many minutes or less on the estimate, and never a card past the line's end
+   *  (pace.ts, spacedOnTheWay). Off when left out, null or 0, and with it off the line's pick is 1.12.0's */
+  paceAddMin?: number | null
 }
 
 /**
@@ -105,6 +113,12 @@ export interface PathOptions {
  * in place of the first cards of its order, always, and the transit refill picks spaced too: no two
  * cards nearer each other than gapOf(paceMin, mode) metres, so no leg from one card to the next is
  * under paceMin minutes. PathPlan.pace adds gapM. Left out, null or false: 1.11.0's plans and calls.
+ *
+ * 1.13.0, each read only with paceSpaced on: opts.paceArrive counts the gap on the estimate from arriving
+ * at one card to arriving at the next, its stop included (pace.ts arriveGapOf; pace adds legMin), and
+ * opts.paceAddMin keeps a line's cards on the way: in each stretch the card that adds the least to the trip
+ * planned so far, only when it adds paceAddMin minutes or less on the estimate, none past the line's end
+ * (pace adds addMin). Each left out (null, false or 0): 1.12.0's plans and calls.
  */
 export async function solvePath(req: PathRequest, directions: NamedDirections | Directions | null, opts: PathOptions = {}): Promise<PathPlan> {
   const mode: Mode = req.mode == null ? 'walk' : req.mode
@@ -116,6 +130,9 @@ export async function solvePath(req: PathRequest, directions: NamedDirections | 
   const how = readTransitAsk(opts ? opts.transitAsk : null, 'opts.transitAsk')
   const paceMin = readPaceMin(opts ? opts.paceMin : null)
   const spaced = readPaceSpaced(opts ? opts.paceSpaced : null) && paceMin !== null
+  const arrive = readPaceArrive(opts ? opts.paceArrive : null) && spaced
+  const addOn = readPaceAddMin(opts ? opts.paceAddMin : null)
+  const addMin = spaced ? addOn : null
   // an open end with no vias ends at its last stop, whose minutes count: an arrive by is over by then
   const openEnd = !!req.end && req.end.kind === 'open' && !vias.length
   const noDwell = new Set(vias.map((v) => v.at))
@@ -137,9 +154,10 @@ export async function solvePath(req: PathRequest, directions: NamedDirections | 
   const counted = paceMin !== null && asked.order === 'planned'
     ? await paceOf(paceMin, req.minutes, asked, vias, mode, base, transitRouter ? newTimer : null)
     : null
-  // 1.12.0: spaced as well, the metres kept between the cards beside the count
-  const pace: PaceRead | null = counted && spaced ? { ...counted, gapM: gapOf(counted.paceMin, mode) } : counted
-  const pick = (q: PlanRequest, p: PaceRead) => (p.gapM != null ? spaceCandidates(q, vias, p.cap, p.gapM) : capCandidates(q, vias, p.cap))
+  // 1.12.0: spaced as well, the metres kept between the cards beside the count (1.13.0: counted arrival to
+  // arrival on the estimate with paceArrive, and the most a card may add on a line with paceAddMin)
+  const pace: PaceRead | null = counted && spaced ? spacedRead(counted, arrive, addMin, asked.dwellMin, mode) : counted
+  const pick = (q: PlanRequest, p: PaceRead) => (p.gapM != null ? spaceCandidates(q, vias, p.cap, p.gapM, p.addMin ?? null) : capCandidates(q, vias, p.cap))
   const planned: PlanRequest = pace ? { ...asked, candidates: pick(asked, pace), wanted: wantedOf(asked) } : asked
   let line = await planLine(planned, vias, base, timer)
   // transit: the cards were picked at the walk's pace; when the rides ran faster and left time, the
@@ -175,6 +193,14 @@ export async function solvePath(req: PathRequest, directions: NamedDirections | 
 }
 
 const wantedOf = (q: PlanRequest) => q.wanted ?? new Set(q.candidates.map((c) => c.card)).size
+
+// 1.12.0's spaced read (gapM), and 1.13.0's: legMin and its gapM with paceArrive, addMin with paceAddMin
+function spacedRead(counted: PaceRead, arrive: boolean, addMin: number | null, dwellMin: number, mode: Mode): PaceRead {
+  const out: PaceRead = { ...counted, gapM: arrive ? arriveGapOf(counted.paceMin, dwellMin, mode) : gapOf(counted.paceMin, mode) }
+  if (arrive) out.legMin = legMinOf(counted.paceMin, dwellMin)
+  if (addMin !== null) out.addMin = addMin
+  return out
+}
 
 // 1.11.0: the minutes the pace counts, and the cap. A line (a destination, or the player's own stops)
 // is timed as the plan is: the street timing for walk, run and bike, the router on a timer of its own
