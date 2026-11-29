@@ -267,6 +267,12 @@
  *   after that, so the plan behind the picker is one the player can make. Leave at keeps the next quarter
  *   hour; a time already set still carries over from the other chip; with no plan shown it is the next
  *   quarter hour.
+ *
+ * 1.13.0, off until its prop is given, so a host that does not pass it gets 1.12.0's markup and times:
+ * - headTotal: the summary's serif number is the trip's whole time, its minutes at the stops included
+ *   (the shown plan's totals.totalMin, rounded up as the clocks line's Arrive is), so it matches Leave
+ *   and Arrive and Arrive by's first time: 29.4 reads "30 min", 87.8 reads "1 h 28 min". The list's
+ *   legs stay the moving minutes, so they no longer add up to it. Unset, the number is the legs' sum.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { durLabel, fmtDist } from '../core/dayMap.js'
@@ -327,6 +333,8 @@ const props = defineProps({
   // 1.12.0 (above): each off by default
   startEmpty: { type: Boolean, default: false },
   arriveFit: { type: Boolean, default: false },
+  // 1.13.0 (above): off by default
+  headTotal: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'home', 'minutes', 'end', 'start', 'card', 'mode', 'when', 'move', 'remove', 'add-open', 'add-close', 'no-destination'])
 
@@ -396,7 +404,7 @@ const sum = computed(() => {
   }
   return {
     timed: timed.value,
-    time: durLabel(legMin.value.sum),
+    time: durLabel(props.headTotal ? Math.ceil(Number(p.totals && p.totals.totalMin) || 0) : legMin.value.sum),
     word: modeWord.value,
     dist: dist(p.totals.m),
     count: `${stops.value.length} of ${props.from.n}`,
