@@ -36,6 +36,7 @@
     "conformance",
     "moderation",
     "registry",
+    "share",
     "sql",
     "dist"
   ],
@@ -76,6 +77,10 @@
     "./registry": {
       "types": "./registry/index.d.ts",
       "import": "./registry/index.js"
+    },
+    "./share": {
+      "types": "./share/index.d.ts",
+      "import": "./share/index.js"
     },
     "./sql/*": "./sql/*",
     "./package.json": "./package.json"

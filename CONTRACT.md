@@ -93,6 +93,7 @@ With no host, there are no head entries, the distance unit is `mi` for the page,
 | `conformance` | `ttConformance`, the shared vitest suite every app runs, its framework-free checks, and `modConformance` for an app's moderation wiring. |
 | `moderation` | Framework-free ESM for your server: the moves and states, `createModeration`, `ntfyAlert`, with types. |
 | `registry` | Framework-free ESM with types: Placecard registry data mapped into the kit's cards and collections (below). Fetches nothing. |
+| `share` | Framework-free ESM with types: one-tap Share, the device's share sheet with a card's image as a file and a caption with its link (below). |
 | `sql/*` | `moderation.sql`, the moderation core's Postgres tables, as text. |
 
 Every JavaScript subpath exports `CONTRACT_VERSION`, and a kit test fails when any of them differs from `package.json`'s version.
@@ -116,6 +117,17 @@ What stays in each app: its source adapters (for registry data, its `registry` o
 - By default, a card takes its set's `meta.face` when that's a kit face or one you declared, else your app's `face`, else `destination` (`TT_REG_DEFAULT_FACE`). A `rules[app].face` hook that answers comes before all three. The card's accent is your app's color, its rarity ranks on Placecard's order (`TT_PLACECARD_RARITIES`, Widespread to Unique) unless you pass `rarities` or `ladder`, and its link is its Placecard card page, `<base>/card/<app>/<set>/<key>`.
 - A set keeps its `meta.face` only when that's a kit face or one you declared, and `load()` then checks it against `config.faces`. So pass the subpath and `createTabletop` the same faces.
 - Bad input throws one `TypeError` that lists every problem, and a field the subpath doesn't read is never a problem. `ttAppSetErrors` and `ttRegOptionsErrors` return the same list without throwing. Lookups by app id or kind read only the options' own keys, so an app called `constructor` is an app like any other.
+
+### The `share` subpath
+
+`@pincast/placecard-kit/share` opens the device's own share sheet in one tap, with the card's image as a file and a caption that ends with the card's link. The kit draws no Share button: your app keeps its button, its caption and its link, and calls these four functions.
+
+- `fileFrom(url, name, fetcher?)` fetches the image and returns it as a `File` named `name`, or `null` when the fetch fails, is refused or comes back empty. Call it when the card opens, ahead of the tap: Safari opens the sheet only inside the tap, and drops it after anything awaited.
+- `shareInTap({ file, text }, nav?)` calls `navigator.share` at once. Call it first in the tap's handler, with nothing awaited before it. It shares the file and the text where `navigator.canShare` takes the file, and the text alone otherwise. It resolves `true` once the sheet reports a share, and `false` when the sheet is closed unsent (an `AbortError`, which it doesn't log) or refused. Don't wait on it: on a phone the answer can fail to come back after the person picks another app.
+- `canShareFiles(nav?)` is `true` where the browser's share sheet takes an image file. Where it's `false` (most desktop browsers, and Node), keep your own share sheet.
+- `captionWithLink(caption, link)` puts the link on its own line after the caption.
+
+With a share that carries no file, the link's preview carries the image, so give the link a preview image.
 
 ## 4. What apps override, and what they never override
 
@@ -245,9 +257,9 @@ A plan is a plain object, the same for both solvers, with its keys in this order
 
 ## 9. What the kit never does
 
-- **Fetch your data.** `source.load()` hands the table its collection, and the `registry` subpath maps data you fetched yourself. Two parts make requests, and only when your app uses them: the moderation components call your own endpoints (`TT_MOD_ENDPOINTS`, or your `request` function), and `ntfyAlert` posts to ntfy when your server calls it with a topic.
+- **Fetch your data.** `source.load()` hands the table its collection, and the `registry` subpath maps data you fetched yourself. Three parts make requests, and only when your app uses them: the moderation components call your own endpoints (`TT_MOD_ENDPOINTS`, or your `request` function), `ntfyAlert` posts to ntfy when your server calls it with a topic, and `share`'s `fileFrom` fetches the image address your app passes it.
 - **Hold a key or sign anyone in.** The person, their session and every key stay with your app. A call that needs a key goes through your server. The transit router is yours too: the kit builds the OpenTripPlanner query and reads its answer, and your server sends it, with its own base URL and secret.
-- **Write to the page on its own.** Fonts, `<html>` attributes and the page lock go through the host hooks.
+- **Write to the page on its own.** Fonts, `<html>` attributes and the page lock go through the host hooks. The share sheet opens only when your app calls `shareInTap`.
 - **Read a plan's `ext`**, or any field an app keeps for itself.
 - **Refuse an arrival.** `arrival` returns verdicts. It never refuses, throws, stores or fetches; what a verdict does is the app's call.
 - **Bring a server framework or a database driver.** The `moderation` core takes your database client, does no sign-in and never reads your content tables.
@@ -316,3 +328,6 @@ What each version added:
   - `solvePath`'s `opts.paceAddMin` (section 8, read with `paceSpaced` on, on a line): in each stretch the card that adds the least to the trip planned so far, only when it adds `paceAddMin` minutes or less on the estimate, and none past the line's end. The plan's `pace` adds `addMin`.
   - `TtPath`: `headTotal` (the summary's number is the trip with its stops, rounded up as the clocks line is) (section 7). Off until its prop is given: without it the number and markup are 1.12.0's.
   - No new export: `PaceRead` gains the two fields. Each option is off until it is given: with all three off, every plan, call and markup is 1.12.0's. No record, class, label, emit or face changes.
+- **1.14.0:** one-tap Share, the `share` subpath (section 3).
+  - `fileFrom`, `shareInTap`, `canShareFiles` and `captionWithLink`: the device's share sheet with a card's image as a file and a caption with its link, from Treehopper's collection.
+  - The kit draws no Share button, and nothing changes until an app calls the functions. No record, class, label, emit, face or golden changes.
