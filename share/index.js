@@ -27,15 +27,25 @@ export function canShareFiles(nav = here()) {
   }
 }
 
-// The image as a file for the share sheet, fetched ahead of the tap; null when it doesn't come (the share then goes
-// with the caption and the link alone, whose preview carries the same image)
+// The file name's ending follows the image's own type: an address can end in .png for the JPEG it serves (an image
+// service converting a .png), and a phone can save the file by its name. Other types keep the name as it is
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+export function nameForType(name, type) {
+  const ext = EXT[type]
+  if (!ext) return name
+  return /\.[a-z0-9]{2,5}$/i.test(name) ? name.replace(/\.[a-z0-9]{2,5}$/i, `.${ext}`) : `${name}.${ext}`
+}
+
+// The image as a file for the share sheet, fetched ahead of the tap, named by its type (nameForType); null when it
+// doesn't come (the share then goes with the caption and the link alone, whose preview carries the same image)
 export async function fileFrom(url, name, fetcher = globalThis.fetch) {
   try {
     const res = await fetcher(url)
     if (!res.ok) return null
     const blob = await res.blob()
     if (!blob.size) return null
-    return new File([blob], name, { type: blob.type || 'image/png' })
+    const type = blob.type || 'image/png'
+    return new File([blob], nameForType(name, type), { type })
   } catch {
     return null
   }

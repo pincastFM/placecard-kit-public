@@ -22,7 +22,7 @@ describe('share types', () => {
       .map(s => s.getName()).sort()
     expect(ts.getPreEmitDiagnostics(program).map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual([])
     expect(values).toEqual(Object.keys(share).sort())
-    expect(values).toHaveLength(5)
+    expect(values).toHaveLength(6)
   })
 
   it('package.json exports ./share with a types condition and ships the folder', () => {

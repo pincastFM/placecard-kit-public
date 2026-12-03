@@ -2,7 +2,7 @@
 // link. The fileFrom and shareInTap cases are Treehopper's own, where these functions run its collection's Share.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { CONTRACT_VERSION, canShareFiles, captionWithLink, fileFrom, shareInTap } from '../../share/index.js'
+import { CONTRACT_VERSION, canShareFiles, captionWithLink, fileFrom, nameForType, shareInTap } from '../../share/index.js'
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
 
@@ -20,6 +20,15 @@ describe('fileFrom', () => {
   it('takes image/png when the answer names no type', async () => {
     const file = await fileFrom('/x', 'x.png', async () => new Response(new Blob([new Uint8Array([1])])))
     expect(file?.type).toBe('image/png')
+  })
+  it("names the file by the image's type, whatever the address ends in", async () => {
+    const jpeg = await fileFrom('/c/field.png', 'walk-field.png', async () => new Response(new Blob([new Uint8Array([255, 216, 255])], { type: 'image/jpeg' })))
+    expect(jpeg?.name).toBe('walk-field.jpg')
+    expect(jpeg?.type).toBe('image/jpeg')
+    const png = await fileFrom('/c/set.jpg', 'set.jpg', async () => new Response(new Blob([new Uint8Array([1])], { type: 'image/png' })))
+    expect(png?.name).toBe('set.png')
+    const untyped = await fileFrom('/x', 'x', async () => new Response(new Blob([new Uint8Array([1])])))
+    expect(untyped?.name).toBe('x.png')
   })
   it('answers null for a refused, empty or failed fetch', async () => {
     expect(await fileFrom('/x', 'x.png', async () => new Response('no', { status: 404 }))).toBeNull()
@@ -86,6 +95,16 @@ describe('canShareFiles', () => {
   })
   it('is false in Node, with no argument', () => {
     expect(canShareFiles()).toBe(false)
+  })
+})
+
+describe('nameForType', () => {
+  it('sets the ending for jpeg, png and webp, adds one where the name has none, and leaves other types alone', () => {
+    expect(nameForType('a.png', 'image/jpeg')).toBe('a.jpg')
+    expect(nameForType('a.JPEG', 'image/png')).toBe('a.png')
+    expect(nameForType('a', 'image/webp')).toBe('a.webp')
+    expect(nameForType('a.gif', 'image/gif')).toBe('a.gif')
+    expect(nameForType('robin.v2.jpg', 'image/jpeg')).toBe('robin.v2.jpg')
   })
 })
 

@@ -120,12 +120,13 @@ What stays in each app: its source adapters (for registry data, its `registry` o
 
 ### The `share` subpath
 
-`@pincast/placecard-kit/share` opens the device's own share sheet in one tap, with the card's image as a file and a caption that ends with the card's link. The kit draws no Share button: your app keeps its button, its caption and its link, and calls these four functions.
+`@pincast/placecard-kit/share` opens the device's own share sheet in one tap, with the card's image as a file and a caption that ends with the card's link. The kit draws no Share button: your app keeps its button, its caption and its link, and calls these functions.
 
-- `fileFrom(url, name, fetcher?)` fetches the image and returns it as a `File` named `name`, or `null` when the fetch fails, is refused or comes back empty. Call it when the card opens, ahead of the tap: Safari opens the sheet only inside the tap, and drops it after anything awaited.
+- `fileFrom(url, name, fetcher?)` fetches the image and returns it as a `File` named `name`, with the name's ending set by the image's type (`nameForType`), or `null` when the fetch fails, is refused or comes back empty. Call it when the card opens, ahead of the tap: Safari opens the sheet only inside the tap, and drops it after anything awaited.
 - `shareInTap({ file, text }, nav?)` calls `navigator.share` at once. Call it first in the tap's handler, with nothing awaited before it. It shares the file and the text where `navigator.canShare` takes the file, and the text alone otherwise. It resolves `true` once the sheet reports a share, and `false` when the sheet is closed unsent (an `AbortError`, which it doesn't log) or refused. Don't wait on it: on a phone the answer can fail to come back after the person picks another app.
 - `canShareFiles(nav?)` is `true` where the browser's share sheet takes an image file. Where it's `false` (most desktop browsers, and Node), keep your own share sheet.
 - `captionWithLink(caption, link)` puts the link on its own line after the caption.
+- `nameForType(name, type)` sets a file name's ending by the image type: `.jpg`, `.png` or `.webp`, added when the name has none. Any other type keeps the name. An address can end in `.png` for the JPEG it serves, and a phone can save the shared file by its name.
 
 With a share that carries no file, the link's preview carries the image, so give the link a preview image.
 
@@ -329,5 +330,5 @@ What each version added:
   - `TtPath`: `headTotal` (the summary's number is the trip with its stops, rounded up as the clocks line is) (section 7). Off until its prop is given: without it the number and markup are 1.12.0's.
   - No new export: `PaceRead` gains the two fields. Each option is off until it is given: with all three off, every plan, call and markup is 1.12.0's. No record, class, label, emit or face changes.
 - **1.14.0:** one-tap Share, the `share` subpath (section 3).
-  - `fileFrom`, `shareInTap`, `canShareFiles` and `captionWithLink`: the device's share sheet with a card's image as a file and a caption with its link, from Treehopper's collection.
+  - `fileFrom`, `shareInTap`, `canShareFiles`, `captionWithLink` and `nameForType`: the device's share sheet with a card's image as a file and a caption with its link, from Treehopper's collection.
   - The kit draws no Share button, and nothing changes until an app calls the functions. No record, class, label, emit, face or golden changes.
