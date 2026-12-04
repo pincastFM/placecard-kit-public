@@ -89,7 +89,7 @@ With no host, there are no head entries, the distance unit is `mi` for the page,
 | `planner` | The plan record (version 2), its validator and `upgradeV1()`, the `path` and `day` solvers, `planInput`, `DayRules`, the Directions adapter's interface. Server-safe, no map library. |
 | `contract` | TypeScript types: the config, the collection, the record, theme token names, the moderation shapes. |
 | `nav` | `createNavFollower(map, opts)`: a walking camera that turns the map to the route ahead and moves the camera and the person's dot in the same frame. Its only dependencies are seven `@turf/*` packages. |
-| `arrival` | One arrival check for every app, with each app's rule as config: `checkArrival`, `holdArrival`, `arrivalStep`, `observeArrival`, and Placecard's own rule (`placecardRule`, `pcCollectCheck`). Server-safe. |
+| `arrival` | One arrival check for every app, with each app's rule as config: `checkArrival`, `holdArrival`, `arrivalStep`, `observeArrival`, landing by linger and tap (`landBand`, `landStep`, `holdLanded`, `checkLanded`, on by default, below), and Placecard's own rule (`placecardRule`, `pcCollectCheck`). Server-safe. |
 | `conformance` | `ttConformance`, the shared vitest suite every app runs, its framework-free checks, and `modConformance` for an app's moderation wiring. |
 | `moderation` | Framework-free ESM for your server: the moves and states, `createModeration`, `ntfyAlert`, with types. |
 | `registry` | Framework-free ESM with types: Placecard registry data mapped into the kit's cards and collections (below). Fetches nothing. |
@@ -98,6 +98,19 @@ With no host, there are no head entries, the distance unit is `mi` for the page,
 Every JavaScript subpath exports `CONTRACT_VERSION`, and a kit test fails when any of them differs from `package.json`'s version.
 
 What stays in each app: its source adapters (for registry data, its `registry` options), its `DayRules` values, its map, its theme, its words, the numbers in its arrival rules, and the code that reads its own routes.
+
+### Landing: linger and tap
+
+Two more ways to reach a place besides the reach, on for every app unless its rule turns them off. Both read the distance on a live reading only, at any accuracy, and both only land the player: what landing does (the card comes up, In range shows) is the app's, and a collect after it is still the player's own press.
+
+- **Linger:** inside the reach plus `linger.padM` for `linger.s` seconds.
+- **Tap:** inside the reach plus `tap.padM` for `tap.s` seconds, and a tap on the place's mark. A tap before the time waits for it.
+- A band's clock starts inside its edge and keeps running `slackM` past it, so a reading that wobbles across the line doesn't start it again. Landed, the arrival holds `holdPastM` past that.
+- The default, `ARRIVAL_LAND`, is Treehopper's: linger 7 m past the reach for 15 s, tap 17 m for 5 s, slack 5 m, hold 7 m past. On Treehopper's 8 m reach that is linger inside 15 m, tap inside 25 m, kept to 20 m and 30 m, held to 27 m and 37 m.
+- A rule's `land` sets its own numbers (a band left out keeps the default's), `land: { tap: false }` turns one band off, and `land: false` turns landing off.
+- `landStep(state, { key, distanceM, live, t, tap }, rule)` is the page's call: with each reading, with `tap: true` on a tap on the mark, and about once a second while it answers `ticking`. It returns `landed` (`'linger'` or `'tap'`) once per place, and `tapOn` while the mark should answer taps. `landBand`, `landClock` and `landDue` are the parts, for a page that keeps its own clocks.
+- `holdLanded(kind, distanceM, rule)` is `holdArrival` for a player who landed. `checkLanded({ distanceM, accuracyM, kind }, rule)` is a server's check of a landing a page reports: the distance, less the rule's accuracy allowance, within the band's hold. The server sees one reading, not the clock.
+- `checkArrival`, `observeArrival`, `holdArrival`, `arrivalStep` and `pcCollectCheck` never read `land`: no verdict of theirs changes.
 
 ### The `registry` subpath
 
@@ -120,6 +133,10 @@ What stays in each app: its source adapters (for registry data, its `registry` o
 ## 4. What apps override, and what they never override
 
 **Apps override:** the data (`source`, and the `registry` options that map it), the faces (the kit's, or their own by `base` or `component`), the theme tokens, the map, the labels, the links, the solver rules (`DayRules`), the arrival rules (`ArrivalRule`), what is offered (modes, groups, sorts, filters, starting widths), and the hand's store and key.
+
+**Landing's named overrides.** Linger and tap are on for every app with `ARRIVAL_LAND`'s numbers. An app that differs says so in its rule's `land`, and is listed here:
+
+- **Placecard** (`placecardRule`, `PC_LAND`): linger 20 m past the card's trigger for 15 s, tap 40 m past it for 5 s (60 m and 80 m at the default 40 m trigger); the slack and the hold are the default's. A place's trigger is five times a tree's 8 m and its edge is a building's or a park's, so its bands sit farther out.
 
 **Apps never override:**
 
@@ -238,3 +255,9 @@ What each version added:
   - The Studio foot always prints the app's name and site, drops the site's `https://`, and links the name to the app on an open card.
 - **1.6.1:** the table's head says "1 Card" at one card, where it said "1 Cards" (`labels.card`; an app that sets `labels.cards` alone keeps its word). No face changes.
 - **1.6.2:** the moderation parts' buttons take their own type again: Report, Hide, Restore and Retry at .8125em and weight 600, the sheet's and the queue's buttons at .875em, all in `--tt-mod-font-label`. A tab not chosen and a switch at Off read `--tt-mod-ink-2`, and a tab sits on the tabs' rule. Retry in a failure line takes the line's own size. `css/moderation.css` only. No face changes.
+- **1.6.3:** landing by linger and tap, on by default (section 3, "Landing: linger and tap"). This is 1.15.0's landing, carried back to the 1.6 line for apps that stay on it; nothing else from 1.7.0 to 1.15.0 comes with it. It adds functions and an optional key, which is a minor's kind of change, and takes a patch number because 1.7.0 is already taken. Every golden stays as it is. On npm it carries the tag `kit-1-6`, and `latest` stays on the newest release.
+  - `ArrivalRule` takes an optional `land`; with none, the default `ARRIVAL_LAND` (Treehopper's numbers) applies to the new functions: `landBand`, `landClock`, `landDue`, `landFresh`, `landStep`, `holdLanded` and `checkLanded`, with the types `LandKind`, `LandBand`, `LandBandRule`, `ArrivalLand`, `LandState`, `LandReading` and `LandStepResult`.
+  - `placecardRule` returns Placecard's landing as `land` (`PC_LAND`, a named override in section 4). A host that deep-compares its result sees the new key.
+  - `checkArrival`, `observeArrival`, `holdArrival`, `arrivalStep` and `pcCollectCheck` never read `land`: every verdict and both arrival goldens are 1.6.2's byte for byte.
+  - `arrivalRuleErrors` accepts and checks `land`, `false` included. A 1.6.2 validator reports `land` as not a rule key, so an app that validates other apps' rules moves to 1.6.3 before any app writes `land`.
+  - The `arrival` subpath only. No record, class, label, emit or face changes.
