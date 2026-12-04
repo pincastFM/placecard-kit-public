@@ -54,7 +54,11 @@ describe('Placecard, rule 10 (NYID utils/placecardCollect.js and its test)', () 
   })
 
   it('placecardRule is the card\'s trigger with a 25 m allowance; checkArrival reads it as pcCollectCheck does', () => {
-    expect(placecardRule(120)).toEqual({ reachM: 120, accuracy: { kind: 'allowance', capM: 25 } })
+    expect(placecardRule(120)).toEqual({
+      reachM: 120,
+      accuracy: { kind: 'allowance', capM: 25 },
+      land: { linger: { padM: 20, s: 15 }, tap: { padM: 40, s: 5 } }, // 1.15.0, land.test.ts
+    })
     expect(placecardRule(null).reachM).toBe(40)
     expect(arrivalRuleErrors(placecardRule(20))).toEqual([])
     expect(checkArrival({ distanceM: 64, accuracyM: 50 }, placecardRule(40))).toEqual({ verdict: 'in', reachM: 40, allowanceM: 25 })
@@ -359,8 +363,10 @@ const row = (d: unknown, letters: string) => `${String(d).padStart(8)} ${letters
 
 function grid() {
   const rules: Record<string, { rule: ArrivalRule; rows: string[] }> = {}
-  for (const [name, rule] of Object.entries(GRID_RULES)) {
-    rules[name] = { rule, rows: DISTANCES.map((d) => row(d, ACCURACIES.map((a) => LETTER[verdict(d, a, rule)]).join(''))) }
+  for (const [name, full] of Object.entries(GRID_RULES)) {
+    // checkArrival never reads land (1.15.0), so the grid echoes each rule without it and stays 1.14.0's byte for byte
+    const { land: _land, ...rule } = full
+    rules[name] = { rule, rows: DISTANCES.map((d) => row(d, ACCURACIES.map((a) => LETTER[verdict(d, a, full)]).join(''))) }
   }
   const hold = DISTANCES.map((d) => row(d, [true, false].map((once) => ({ held: 'h', walkedOff: 'w', none: '-' })[holdArrival(once, d, TREEHOPPER_RULE)]).join('')))
   return {
@@ -541,8 +547,9 @@ describe('the package', () => {
 
   it('exports these values, and nothing else', () => {
     expect(Object.keys(arrival).sort()).toEqual([
-      'ARRIVAL_HOLD', 'CONTRACT_VERSION', 'PC_ACCURACY_ALLOWANCE_M', 'PC_TRIGGER_M', 'accuracyOf', 'arrivalFresh', 'arrivalHeld',
-      'arrivalMeters', 'arrivalRuleErrors', 'arrivalStep', 'checkArrival', 'fixOf', 'holdArrival', 'observeArrival', 'pcCollectCheck',
+      'ARRIVAL_HOLD', 'ARRIVAL_LAND', 'CONTRACT_VERSION', 'PC_ACCURACY_ALLOWANCE_M', 'PC_LAND', 'PC_TRIGGER_M', 'accuracyOf',
+      'arrivalFresh', 'arrivalHeld', 'arrivalMeters', 'arrivalRuleErrors', 'arrivalStep', 'checkArrival', 'checkLanded', 'fixOf',
+      'holdArrival', 'holdLanded', 'landBand', 'landClock', 'landDue', 'landFresh', 'landStep', 'observeArrival', 'pcCollectCheck',
       'pcTriggerM', 'placecardRule',
     ])
     const st: ArrivalState = arrivalFresh('x')

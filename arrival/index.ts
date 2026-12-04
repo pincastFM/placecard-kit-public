@@ -11,6 +11,10 @@
 // - VeryThere's card walk: `{ reachM: 16, accuracy: { kind: 'hold', sureM: 25 } }` through `arrivalStep`.
 //   A fix worse than 25 m inside 16 m is held until a sure fix or a short dwell. "I'm here" is
 //   `{ reachM: 60, accuracy: { kind: 'widen', padM: 25 } }`.
+//
+// Landing (1.15.0): two more ways to reach a place, linger and tap (Treehopper's, lib/cards/arrival.ts at 3e922ad), on
+// for every app by default. An app sets its own numbers in its rule's `land`, or turns landing off with `land: false`,
+// an override CONTRACT.md section 4 lists. See landBand and landStep below.
 export { CONTRACT_VERSION } from '../contract/record'
 
 // A position as the kit reads it: degrees, and the fix's accuracy in meters (null when it has none)
@@ -38,6 +42,21 @@ export interface ArrivalRule {
   reachM: number
   accuracy?: ArrivalAccuracy // default { kind: 'ignore' }
   holdM?: number // once arrived, the distance the arrival holds to (holdArrival); default reachM
+  land?: ArrivalLand | false // linger and tap (landBand); absent: ARRIVAL_LAND, the kit's default. false: no landing
+}
+
+// Linger and tap: how far past the reach each band reaches, and how long the player stays inside it
+export interface LandBandRule {
+  padM: number // the band's edge, this far past the rule's reach
+  s: number // seconds inside the band before it lands
+}
+
+// A rule's landing; a band left out takes ARRIVAL_LAND's, a band set to false is off
+export interface ArrivalLand {
+  linger?: LandBandRule | false
+  tap?: LandBandRule | false
+  slackM?: number // a band's clock keeps running this far past its edge
+  holdPastM?: number // landed, the arrival holds this far past where the clock stops
 }
 
 // The hold's numbers (arrivalStep under a 'hold' rule); each defaults to VeryThere's
@@ -278,6 +297,188 @@ export function arrivalHeld(state: ArrivalState | null | undefined, now: number 
   return !!(state && state.heldAt != null && now - state.heldAt < cueMs)
 }
 
+// ---- Landing: linger and tap (1.15.0) ---------------------------------------------------------------------------
+//
+// Treehopper's linger and tap (lib/cards/arrival.ts at 3e922ad), the kit's default for every app: a player whose
+// reading lingers just outside the place, or who taps the place's mark from a little farther out, is taken to have
+// made it.
+// - Linger: inside the reach plus linger.padM for linger.s seconds, at any accuracy.
+// - Tap: inside the reach plus tap.padM for tap.s seconds, and a tap on the place's mark. A tap before the time waits.
+// Both read the distance on a live reading only: a stale fix, or a position the app did not take itself (one in a
+// URL), holds the clocks as they are. Both only land the player: what landing does (raise the card, show In range)
+// stays the app's, and a collect after it is still the player's own press.
+
+export type LandKind = 'linger' | 'tap'
+
+// The kit's default landing, Treehopper's numbers (lib/cards/arrival.ts at 3e922ad, live since 12-03)
+export const ARRIVAL_LAND: Readonly<{ linger: LandBandRule; tap: LandBandRule; slackM: number; holdPastM: number }> = Object.freeze({
+  linger: Object.freeze({ padM: 7, s: 15 }),
+  tap: Object.freeze({ padM: 17, s: 5 }),
+  slackM: 5,
+  holdPastM: 7,
+})
+
+// One band as a rule sets it, in meters from the place: the clock starts inside inM, keeps running to keepM, and the
+// band lands after s seconds; landed, the arrival holds to holdM
+export interface LandBand {
+  kind: LandKind
+  inM: number
+  keepM: number
+  s: number
+  holdM: number
+}
+
+const LAND_KINDS: readonly LandKind[] = ['linger', 'tap']
+
+/** A rule's band of one kind, or null when the rule turns it off (or has no reach). Absent parts are ARRIVAL_LAND's. */
+export function landBand(rule: ArrivalRule | null | undefined, kind: LandKind): LandBand | null {
+  if (!rule || rule.land === false || !LAND_KINDS.includes(kind)) return null
+  const reachM = num(rule.reachM)
+  if (!Number.isFinite(reachM)) return null
+  const L: ArrivalLand = rule.land ?? {}
+  const b = L[kind] === undefined ? ARRIVAL_LAND[kind] : L[kind]
+  if (!b) return null
+  const slackM = L.slackM ?? ARRIVAL_LAND.slackM
+  const holdPastM = L.holdPastM ?? ARRIVAL_LAND.holdPastM
+  const inM = reachM + b.padM
+  const keepM = inM + slackM
+  return { kind, inM, keepM, s: b.s, holdM: keepM + holdPastM }
+}
+
+/**
+ * A band's clock after one reading: the time it started (ms), or null. `m` is the distance on a live reading, null with
+ * none: the clock holds as it is. Past keepM it stops; inside inM it starts; between the two it keeps what it had, so a
+ * reading that wobbles across the band's edge does not start it again.
+ */
+export function landClock(since: number | null, m: unknown, band: LandBand | null, now: number): number | null {
+  if (!band) return null
+  const d = distanceOf(m)
+  if (Number.isNaN(d)) return since
+  if (d > band.keepM) return null
+  if (since !== null) return since
+  return d <= band.inM ? now : null
+}
+
+/** The band's time is served and the live reading is still inside keepM. */
+export function landDue(since: number | null, m: unknown, band: LandBand | null, now: number): boolean {
+  const d = distanceOf(m)
+  return !!band && since !== null && !Number.isNaN(d) && d <= band.keepM && now - since >= band.s * 1000
+}
+
+// landStep's state for one place; a host keeps it and hands it back with the next reading
+export interface LandState {
+  key: unknown
+  linger: number | null // the linger clock's start, ms
+  tap: number | null // the tap clock's start, ms
+  tapWait: boolean // a tap came before the tap band's time; it lands once the time is served
+  landed: LandKind | null
+  landedAt: number | null
+  awayM: number | null // the distance when it landed, meters
+}
+
+/** A fresh landing state for a place (`key`: anything that changes per place, its id). */
+export function landFresh(key: unknown = null): LandState {
+  return { key, linger: null, tap: null, tapWait: false, landed: null, landedAt: null, awayM: null }
+}
+
+export interface LandReading {
+  key?: unknown // the place; a new key starts afresh
+  distanceM?: unknown // to the place, meters
+  live?: boolean // false: a stale fix, or one the app did not take (a URL's); the clocks hold. Default true
+  t?: number // ms, default now
+  tap?: boolean // the player tapped the place's mark with this reading
+}
+
+export interface LandStepResult {
+  state: LandState
+  landed: LandKind | null // this call landed the player (null: not now, or landed before)
+  tapOn: boolean // the mark answers a tap: the tap band's clock runs and the player has not landed
+  ticking: boolean // a clock runs: call again about once a second, as readings come seldom to a player standing still
+}
+
+/**
+ * One reading toward a place, for a page that follows the player (Treehopper's landStep in pages/trees/[id].vue, with
+ * its numbers as the kit's default). Call it with each reading, with `tap: true` when the player taps the place's mark,
+ * and about once a second while `ticking`. It lands once per place: a landed state stays landed until the key changes.
+ * Call it only while the player has not reached the place the usual way (checkArrival or arrivalStep); a page that
+ * has reached it can ignore the clocks.
+ */
+export function landStep(prev: LandState | null | undefined, reading: LandReading, rule: ArrivalRule): LandStepResult {
+  const key = reading?.key ?? null
+  const base = prev && prev.key === key ? prev : landFresh(key)
+  if (base.landed) return { state: base, landed: null, tapOn: false, ticking: false }
+  const t = Number.isFinite(num(reading?.t)) ? num(reading.t) : Date.now()
+  const m = reading?.live === false ? null : reading?.distanceM
+  const linger = landBand(rule, 'linger')
+  const tap = landBand(rule, 'tap')
+  const state: LandState = { ...base, linger: landClock(base.linger, m, linger, t), tap: landClock(base.tap, m, tap, t) }
+  if (state.tap === null) state.tapWait = false
+  else if (reading?.tap) state.tapWait = true
+  let landed: LandKind | null = null
+  if (landDue(state.linger, m, linger, t)) landed = 'linger'
+  else if (state.tapWait && landDue(state.tap, m, tap, t)) landed = 'tap'
+  if (landed) {
+    const d = distanceOf(m)
+    return {
+      state: { key, linger: null, tap: null, tapWait: false, landed, landedAt: t, awayM: Number.isNaN(d) ? null : d },
+      landed,
+      tapOn: false,
+      ticking: false,
+    }
+  }
+  return { state, landed: null, tapOn: state.tap !== null, ticking: state.linger !== null || state.tap !== null }
+}
+
+/**
+ * After a landing: 'held' while the player stays within the band's holdM, 'walkedOff' past it, 'none' with no landing,
+ * no distance or the band off. holdArrival's twin for a player who landed rather than arrived.
+ */
+export function holdLanded(kind: LandKind | null | undefined, distanceM: unknown, rule: ArrivalRule): ArrivalHold {
+  const band = kind ? landBand(rule, kind) : null
+  const d = distanceOf(distanceM)
+  if (!band || Number.isNaN(d)) return 'none'
+  return d <= band.holdM ? 'held' : 'walkedOff'
+}
+
+/**
+ * A server's check of a landing the player's page reports: 'in' when the distance, less the rule's accuracy allowance
+ * (its 'allowance' kind; none for the others), is within the band's holdM. The server sees one reading, not the clock:
+ * it checks the distance the page landed at, and the time is the page's word.
+ */
+export function checkLanded(
+  reading: { distanceM?: unknown; accuracyM?: unknown; kind?: unknown } | null | undefined,
+  rule: ArrivalRule,
+): ArrivalCheck {
+  const kind = reading?.kind
+  const band = kind === 'linger' || kind === 'tap' ? landBand(rule, kind) : null
+  const d = distanceOf(reading?.distanceM)
+  const acc = accuracyOf(reading?.accuracyM)
+  const a = rule?.accuracy ?? IGNORE
+  const allowanceM = a.kind === 'allowance' && acc != null && acc > 0 ? Math.min(acc, a.capM) : 0
+  if (!band) return { verdict: 'out', reachM: num(rule?.reachM), allowanceM: 0 }
+  return { verdict: !Number.isNaN(d) && d - allowanceM <= band.holdM ? 'in' : 'out', reachM: band.holdM, allowanceM }
+}
+
+// What is wrong with a rule's land, as a list (arrivalRuleErrors reads it)
+function landErrors(land: unknown): string[] {
+  if (land === undefined || land === false) return []
+  if (!land || typeof land !== 'object') return ['land: an object, or false']
+  const L = land as any
+  const out: string[] = []
+  for (const k of Object.keys(L)) if (!['linger', 'tap', 'slackM', 'holdPastM'].includes(k)) out.push(`land.${k}: not a land key`)
+  for (const kind of LAND_KINDS) {
+    const b = L[kind]
+    if (b === undefined || b === false) continue
+    if (!b || typeof b !== 'object') { out.push(`land.${kind}: { padM, s }, or false`); continue }
+    if (!nonNeg(b.padM)) out.push(`land.${kind}.padM: meters, 0 or more`)
+    if (!(typeof b.s === 'number' && Number.isFinite(b.s) && b.s > 0)) out.push(`land.${kind}.s: seconds, more than 0`)
+    for (const k of Object.keys(b)) if (!['padM', 's'].includes(k)) out.push(`land.${kind}.${k}: not a band key`)
+  }
+  if (L.slackM !== undefined && !nonNeg(L.slackM)) out.push('land.slackM: meters, 0 or more')
+  if (L.holdPastM !== undefined && !nonNeg(L.holdPastM)) out.push('land.holdPastM: meters, 0 or more')
+  return out
+}
+
 const nonNeg = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0
 const count = (v: unknown, min: number) => Number.isInteger(v) && (v as number) >= min
 
@@ -288,7 +489,8 @@ export function arrivalRuleErrors(rule: unknown): string[] {
   const out: string[] = []
   if (!nonNeg(r.reachM)) out.push('reachM: meters, 0 or more')
   if (r.holdM !== undefined && !nonNeg(r.holdM)) out.push('holdM: meters, 0 or more')
-  for (const k of Object.keys(r)) if (!['reachM', 'accuracy', 'holdM'].includes(k)) out.push(`${k}: not a rule key`)
+  for (const k of Object.keys(r)) if (!['reachM', 'accuracy', 'holdM', 'land'].includes(k)) out.push(`${k}: not a rule key`)
+  out.push(...landErrors(r.land))
   const a = r.accuracy
   if (a === undefined) return out
   if (!a || typeof a !== 'object') return [...out, 'accuracy: an object with a kind']
@@ -328,9 +530,23 @@ export function pcTriggerM(v: unknown): number {
   return Number.isInteger(n) && n >= PC_TRIGGER_M.min && n <= PC_TRIGGER_M.max ? n : PC_TRIGGER_M.default
 }
 
-/** Placecard's rule for a card: its trigger as the reach, the fix's accuracy as an allowance up to 25 m. */
+/**
+ * Placecard's landing (1.15.0): linger 20 m past the trigger for 15 s, tap 40 m past it for 5 s (60 m and 80 m at the
+ * default 40 m). A place's trigger is five times a Treehopper tree's 8 m and its edge is a building's or a park's, so
+ * the bands sit farther out than Treehopper's 7 m and 17 m; the times, the slack and the hold are the kit's.
+ */
+export const PC_LAND: Readonly<{ linger: LandBandRule; tap: LandBandRule }> = Object.freeze({
+  linger: Object.freeze({ padM: 20, s: 15 }),
+  tap: Object.freeze({ padM: 40, s: 5 }),
+})
+
+/** Placecard's rule for a card: its trigger as the reach, the fix's accuracy as an allowance up to 25 m, and PC_LAND. */
 export function placecardRule(trigger_m?: unknown): ArrivalRule {
-  return { reachM: pcTriggerM(trigger_m), accuracy: { kind: 'allowance', capM: PC_ACCURACY_ALLOWANCE_M } }
+  return {
+    reachM: pcTriggerM(trigger_m),
+    accuracy: { kind: 'allowance', capM: PC_ACCURACY_ALLOWANCE_M },
+    land: { linger: { ...PC_LAND.linger }, tap: { ...PC_LAND.tap } },
+  }
 }
 
 /**
