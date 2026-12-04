@@ -2,6 +2,7 @@
 # npm trusts this workflow by its file name (trusted publishing), so no publish token is stored
 # anywhere. npm can only trust a workflow once a package's first version exists, so a version
 # that is already on npm is skipped here instead of failing the run.
+# This is the 1.6 line: it publishes under the kit-1-6 tag, and latest stays on the newest release.
 name: Publish
 on:
   push:
@@ -43,4 +44,4 @@ jobs:
           echo "npm $(npm --version)"
           if [ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then echo "GitHub OIDC token: available"; else echo "GitHub OIDC token: NOT available (id-token: write missing)"; fi
       - if: steps.npm.outputs.published != 'true'
-        run: npm publish --loglevel verbose
+        run: npm publish --tag kit-1-6 --loglevel verbose
