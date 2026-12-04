@@ -356,4 +356,5 @@ What each version added:
   - `placecardRule` returns Placecard's landing as `land` (`PC_LAND`, a named override in section 4). A host that deep-compares its result sees the new key.
   - `checkArrival`, `observeArrival`, `holdArrival`, `arrivalStep` and `pcCollectCheck` never read `land`: every verdict and both arrival goldens are 1.14.0's byte for byte.
   - `arrivalRuleErrors` accepts and checks `land`, `false` included. A 1.14.0 validator reports `land` as not a rule key, so an app that validates other apps' rules moves to 1.15.0 before any app writes `land`.
+  - The 1.6 line carries the same landing as 1.6.3, on npm under the tag `kit-1-6`, for apps that stay on that line.
   - No record, class, label, emit or face changes.
