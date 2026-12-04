@@ -5,11 +5,12 @@
 //
 // How an app uses it: fetch the image with fileFrom when the card opens, ahead of the tap, since Safari opens the sheet
 // only inside the tap and drops it after anything awaited. Then call shareInTap first in the tap's handler, with
-// nothing awaited before it, and don't wait on what it returns. Where canShareFiles() is false (most desktop browsers),
-// keep your own share sheet.
+// nothing awaited before it, and don't wait on what it returns. Pass onCopy to have the caption copied as well, and
+// show a label when it's called. Where canShareFiles() is false (most desktop browsers), keep your own share sheet.
 //
 // Plain functions, no Vue, no storage. The kit draws no Share button and calls nothing on its own: fileFrom fetches
-// only the address your app passes, and shareInTap opens the sheet only when your app calls it.
+// only the address your app passes, shareInTap opens the sheet only when your app calls it, and the clipboard is
+// written only when your app passes onCopy or calls copyInTap.
 import { CONTRACT_VERSION } from '../core/index.js'
 
 export { CONTRACT_VERSION }
@@ -51,16 +52,57 @@ export async function fileFrom(url, name, fetcher = globalThis.fetch) {
   }
 }
 
+// The caption to the clipboard, in the tap. Some apps keep the image and drop the text sent with it (Bluesky's share
+// extension reads only its first item's kind, and Instagram takes no caption from another app), so the caption waits on
+// the clipboard, to paste there. Ask for it before the share: WebKit's writeText needs the tap's activation, and share()
+// uses it up. Where the clipboard is missing or refuses, the old select and copy. Resolves true once the text is on the
+// clipboard
+export function copyInTap(text, nav = here(), doc = typeof document === 'undefined' ? null : document) {
+  try {
+    if (typeof nav?.clipboard?.writeText === 'function') {
+      return nav.clipboard.writeText(text).then(() => true, () => oldCopy(text, doc))
+    }
+  } catch { /* the old way below */ }
+  return Promise.resolve(oldCopy(text, doc))
+}
+
+function oldCopy(text, doc) {
+  if (!doc?.body) return false
+  const el = doc.createElement('textarea')
+  el.value = text
+  el.setAttribute('readonly', '')
+  el.style.position = 'fixed'
+  el.style.top = '0'
+  el.style.opacity = '0'
+  doc.body.appendChild(el)
+  try {
+    el.select()
+    el.setSelectionRange(0, text.length)
+    return doc.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    el.remove()
+  }
+}
+
 // The share itself, called first in the tap with nothing awaited before it, and not awaited by the tap: the file and
-// the text where the browser takes both, else the text alone. Resolves true once the sheet reports a share, false when
-// it's closed unsent (AbortError, no error logged) or refused. On a real phone the report can fail to come back after
-// a hand-off to another app, so nothing should wait on it
+// the text where the browser takes both, else the text alone. With onCopy, a share that carries the file first puts the
+// text on the clipboard (copyInTap, for the apps that drop it) and calls onCopy once it's there, so the page can say
+// so. Without onCopy the clipboard is left alone: nobody's clipboard is replaced without a label that says so.
+// Resolves true once the sheet reports a share, false when it's closed unsent (AbortError, no error logged) or
+// refused. On a real phone the report can fail to come back after a hand-off to another app, so nothing should wait
+// on it
 export function shareInTap(data, nav = here()) {
   const withFile = data.file ? { files: [data.file], text: data.text } : null
   let payload = { text: data.text }
   try {
     if (withFile && typeof nav.canShare === 'function' && nav.canShare(withFile)) payload = withFile
   } catch { /* the text alone */ }
+  const onCopy = data.onCopy
+  if (payload === withFile && typeof onCopy === 'function') {
+    copyInTap(data.text, nav).then((copied) => { if (copied) onCopy() }, () => {})
+  }
   let made
   try {
     made = nav.share(payload)

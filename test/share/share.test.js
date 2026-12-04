@@ -2,7 +2,7 @@
 // link. The fileFrom and shareInTap cases are Treehopper's own, where these functions run its collection's Share.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { CONTRACT_VERSION, canShareFiles, captionWithLink, fileFrom, nameForType, shareInTap } from '../../share/index.js'
+import { CONTRACT_VERSION, canShareFiles, captionWithLink, copyInTap, fileFrom, nameForType, shareInTap } from '../../share/index.js'
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
 
@@ -76,6 +76,66 @@ describe('shareInTap', () => {
     expect(await shareInTap({ file, text: 't' }, {})).toBe(false)
     expect(err).toHaveBeenCalledTimes(1)
     err.mockRestore()
+  })
+})
+
+describe('the caption to the clipboard', () => {
+  // Some apps keep the shared image and drop the text sent with it, so with onCopy the caption goes to the clipboard in
+  // the same tap, asked for before the share (the share uses up the tap). Treehopper's cases, where this runs.
+  const file = new File([new Uint8Array([1])], 'bird-walk-robin.png', { type: 'image/png' })
+  const text = 'Robin in Prospect Park. Found on Bird walk.\nhttps://birds.example/cards/robin?ref=native'
+  const clipNav = (write = async () => {}, canShare = () => true) => ({ ...navWith(async () => {}, canShare), clipboard: { writeText: vi.fn(write) } })
+  const oldDoc = (copies) => {
+    const el = { value: '', style: {}, setAttribute: vi.fn(), select: vi.fn(), setSelectionRange: vi.fn(), remove: vi.fn() }
+    const doc = { body: { appendChild: vi.fn() }, createElement: vi.fn(() => el), execCommand: vi.fn(() => copies) }
+    return { doc, el, exec: doc.execCommand }
+  }
+
+  it('copyInTap writes the text to the clipboard', async () => {
+    const nav = clipNav()
+    expect(await copyInTap(text, nav, null)).toBe(true)
+    expect(nav.clipboard.writeText).toHaveBeenCalledWith(text)
+  })
+  it('copyInTap falls back to the old select and copy where the clipboard refuses or is missing', async () => {
+    const refused = oldDoc(true)
+    expect(await copyInTap(text, clipNav(async () => { throw new Error('NotAllowed') }), refused.doc)).toBe(true)
+    expect(refused.exec).toHaveBeenCalledWith('copy')
+    expect(refused.el.value).toBe(text)
+    expect(refused.el.remove).toHaveBeenCalled()
+    const missing = oldDoc(false)
+    expect(await copyInTap(text, navWith(async () => {}), missing.doc)).toBe(false)
+    expect(missing.exec).toHaveBeenCalledWith('copy')
+    expect(await copyInTap(text, navWith(async () => {}), null)).toBe(false)
+  })
+  it('copyInTap answers false in Node, with no arguments but the text', async () => {
+    expect(await copyInTap(text)).toBe(false)
+  })
+  it('with the file and onCopy: the clipboard first, then the share, in the same tap; onCopy once the text is there', async () => {
+    const nav = clipNav()
+    const onCopy = vi.fn()
+    const made = shareInTap({ file, text, onCopy }, nav)
+    expect(nav.clipboard.writeText).toHaveBeenCalledWith(text)
+    expect(nav.share).toHaveBeenCalledTimes(1)
+    expect(nav.clipboard.writeText.mock.invocationCallOrder[0]).toBeLessThan(nav.share.mock.invocationCallOrder[0])
+    expect(nav.share.mock.calls[0][0]).toEqual({ files: [file], text })
+    expect(await made).toBe(true)
+    expect(onCopy).toHaveBeenCalledTimes(1)
+  })
+  it('no copy for the text alone, without onCopy, or when the clipboard refuses', async () => {
+    const textOnly = clipNav()
+    const onCopy = vi.fn()
+    await shareInTap({ file: null, text, onCopy }, textOnly)
+    const refusesFile = clipNav(async () => {}, () => false)
+    await shareInTap({ file, text, onCopy }, refusesFile)
+    expect(textOnly.clipboard.writeText).not.toHaveBeenCalled()
+    expect(refusesFile.clipboard.writeText).not.toHaveBeenCalled()
+    const quiet = clipNav()
+    await shareInTap({ file, text }, quiet)
+    expect(quiet.clipboard.writeText).not.toHaveBeenCalled()
+    const refused = clipNav(async () => { throw new Error('NotAllowed') })
+    await shareInTap({ file, text, onCopy }, refused)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onCopy).not.toHaveBeenCalled()
   })
 })
 
