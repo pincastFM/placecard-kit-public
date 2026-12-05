@@ -5,6 +5,7 @@
     lang="en"
     :data-face="L.face"
     :data-held="card.held === false ? 'false' : 'true'"
+    :data-open="t.open ? '' : undefined"
     :data-foil="L.foil ? 'true' : 'false'"
     :data-id="cardId"
     :data-print="pr ? '' : undefined"
@@ -154,10 +155,10 @@
           <span v-else class="ttf-pc-find is-not"><span class="ttf-pc-k">{{ pc.notFoundWord }}</span><span class="ttf-pc-dash" aria-hidden="true" /></span>
           <span class="ttf-pc-app">{{ pc.app }}</span>
           <span v-if="t.stats.length" class="ttf-bk-stats">
-            <span v-for="(s, i) in t.stats" :key="i" class="ttf-cell"><span class="ttf-cell-k">{{ s.k }}</span><span v-if="t.held" class="ttf-cell-v">{{ s.v }}</span><span v-else class="ttf-cell-v"><span class="ttf-pc-bar" :style="{ '--pc-w': pc.cqi(pc.vbar(s.v)) }" /></span></span>
+            <span v-for="(s, i) in t.stats" :key="i" class="ttf-cell"><span class="ttf-cell-k">{{ s.k }}</span><span v-if="t.held || t.open" class="ttf-cell-v">{{ s.v }}</span><span v-else class="ttf-cell-v"><span class="ttf-pc-bar" :style="{ '--pc-w': pc.cqi(pc.vbar(s.v)) }" /></span></span>
           </span>
-          <span v-if="t.text && t.held" class="ttf-bk-text">{{ t.text }}</span>
-          <span v-else-if="t.text || !t.held" class="ttf-pc-locked">
+          <span v-if="t.text && (t.held || t.open)" class="ttf-bk-text">{{ t.text }}</span>
+          <span v-else-if="!t.open && (t.text || !t.held)" class="ttf-pc-locked">
             <span v-for="(w, i) in pc.bars" :key="i" class="ttf-pc-bar" :style="{ '--pc-w': pc.cqi(w) }" />
             <span class="ttf-pc-lock"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span class="ttf-pc-k">{{ pc.lockWord }}</span><span v-if="pc.dist" class="ttf-pc-away"><b>{{ pc.dist }}</b> {{ pc.awayWord }}</span></span>
           </span>
@@ -267,6 +268,10 @@
  *   1.5.0: `accent` ('#rgb' or '#rrggbb', as ttHex reads it) colors the front's waterline in place of
  *   Cornflower, lightened toward the Stock until it holds 3:1 on the plate's Night (core ttStudioAccent); the root
  *   takes `data-ac` and the `wl` custom property. A name, or none, keeps Cornflower and 1.4.0's markup. The chip's mark stays green.
+ *   1.6.8: `openBack: true` on a card not held is the editor's open back. The back reads as a holder's (the stat
+ *   values and the story, no lock), while the found line keeps "Not yet found", the punch stays off and the front
+ *   keeps its empty spot: no stamp and no date. The root takes `data-open`. The app sets it, on its server, for an
+ *   editor only; the kit never decides who is one. A held card, or a card without it, renders as before.
  *   Labels, each with its default: `stampHead` ("Placecard · Collected"), `per` ("Per"), `toGo` ("To go"),
  *   `firstFound` ("First found"), `notYetFound` ("Not yet found"), `goThere` ("Go there to turn it over"), `away`
  *   ("Away"), `punched` ("Punched on site"); `no` and `photo` as on the other faces.
@@ -408,6 +413,8 @@ const t = computed(() => {
       .map(s => { const k = ttClean(s.k); return { k, v: ttClean(s.v), icon: ttStatIcon(k) } }),
     text: ttClean(c.back),
     held: c.held !== false,
+    // 1.6.8: an editor's open back, a card not held with openBack: true (the app's server decides who is an editor)
+    open: c.held === false && c.openBack === true,
     got: 'Collected' + (date ? ' ' + date : ''),
   }
 })
@@ -477,7 +484,7 @@ const pc = computed(() => {
     site: up(app && siteWord(app.site)),
     // a list of none or one, so a card with no link renders as before
     appLinks: props.appLink && app && app.name && siteHref(app.site) ? [siteHref(app.site)] : [],
-    bars: t.value.held ? [] : ttLockBars(c.back),
+    bars: t.value.held || t.value.open ? [] : ttLockBars(c.back),
     vbar: ttLockValue,
     cqi: pcCqi,
     inset: ins,
