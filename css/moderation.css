@@ -20,7 +20,9 @@
      --tt-mod-r          corners                                  6px
      --tt-mod-r-pill     chips and switches                       999px
      --tt-mod-thumb      a queue row's photo                      72px
-     --tt-mod-max        the admin column                         720px */
+     --tt-mod-max        the admin column                         720px
+     --tt-mod-editor     the EDITOR tag's ground (1.19.0)          the text
+     --tt-mod-editor-ink the EDITOR tag's word                    Canvas */
 
 .tt-mod{color:var(--tt-mod-ink);font-family:var(--tt-mod-font)}
 .tt-mod p{margin:0}
@@ -50,6 +52,11 @@
   border-radius:var(--tt-mod-r-pill, 999px);font-family:var(--tt-mod-font-label, var(--tt-mod-font));font-size:.75em;font-weight:700;
   letter-spacing:.02em;line-height:1;white-space:nowrap;color:var(--tt-mod-ink-2, currentColor)}
 .tt-mod-chip[data-state="pending"]{border-style:dashed}
+
+/* the EDITOR tag beside an editor's name (1.19.0): a filled pill in the text's colour. The outer span keeps the
+   inherited colour, so currentColor is its ground; the word inside takes Canvas, the page's own ground */
+.tt-mod-editor{display:inline-flex;align-items:center;padding:.25em .5em;border-radius:2px;background:var(--tt-mod-editor, currentColor);font-family:var(--tt-mod-font-label, var(--tt-mod-font));font-size:.8em;font-weight:700;line-height:1;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.tt-mod-editor > span{color:var(--tt-mod-editor-ink, Canvas)}
 
 .tt-mod-hide{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px}
 

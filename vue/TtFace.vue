@@ -268,7 +268,7 @@
  *   1.5.0: `accent` ('#rgb' or '#rrggbb', as ttHex reads it) colors the front's waterline in place of
  *   Cornflower, lightened toward the Stock until it holds 3:1 on the plate's Night (core ttStudioAccent); the root
  *   takes `data-ac` and the `wl` custom property. A name, or none, keeps Cornflower and 1.4.0's markup. The chip's mark stays green.
- *   1.6.8: `openBack: true` on a card not held is the editor's open back. The back reads as a holder's (the stat
+ *   1.19.0: `openBack: true` on a card not held is the editor's open back. The back reads as a holder's (the stat
  *   values and the story, no lock), while the found line keeps "Not yet found", the punch stays off and the front
  *   keeps its empty spot: no stamp and no date. The root takes `data-open`. The app sets it, on its server, for an
  *   editor only; the kit never decides who is one. A held card, or a card without it, renders as before.
@@ -413,8 +413,9 @@ const t = computed(() => {
       .map(s => { const k = ttClean(s.k); return { k, v: ttClean(s.v), icon: ttStatIcon(k) } }),
     text: ttClean(c.back),
     held: c.held !== false,
-    // 1.6.8: an editor's open back, a card not held with openBack: true (the app's server decides who is an editor)
-    open: c.held === false && c.openBack === true,
+    // 1.19.0: an editor's open back, a Studio card not held with openBack: true (the app's server decides who is an
+    // editor). The Studio face only: every other face, and its root, renders as without it
+    open: L.value.base === 'studio' && c.held === false && c.openBack === true,
     got: 'Collected' + (date ? ' ' + date : ''),
   }
 })
