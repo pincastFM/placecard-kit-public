@@ -1605,7 +1605,10 @@ defineExpose({ sweep, el: root })
 .ttf-pc .ttf-pc-foot > .ttf-furn-no { grid-column: 1; grid-row: 1; font: 800 5.667cqi/1 var(--pc-bs); letter-spacing: 0; font-variation-settings: "opsz" 72; }
 .ttf-pc .ttf-pc-foot > .ttf-furn-cp {
   grid-column: 1 / span 2; grid-row: 2; margin: 0; opacity: 1; font: 600 2.333cqi/1 var(--pc-jo); letter-spacing: .18em; text-transform: uppercase;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* Clip sideways only. The line box is 1em tall and the caps' ink (and a comma's or paren's tail) passes it, so
+     overflow: hidden cut the letters at every large-off width from 150 to 274 px. overflow-x: clip keeps the
+     ellipsis on a long copyright; min-width: 0 keeps the grid column from growing to the text's full width. */
+  white-space: nowrap; overflow-x: clip; overflow-y: visible; min-width: 0; text-overflow: ellipsis;
 }
 .ttf-pc-punch {                                 /* punched on site: the hole, filled once collected */
   grid-column: 2; grid-row: 1 / span 2; align-self: center; margin-top: 2cqi; display: flex !important; align-items: center; gap: 2cqi; margin-right: -.333cqi;
