@@ -45,6 +45,9 @@ export interface TtCoreCard {
   creditHref?: string | null
   /** 1.2.0: a missing Treehopper card's empty spot, the distance the host gives ("0.3 mi") */
   spot?: string | null
+  /** 1.19.0, the Studio face: the stamp's find number. false, a card that is never numbered: its empty spot prints no
+   *  "No." and no rule for one. Unset, or not a number, a held card stamps its first-find date alone */
+  find?: number | string | false | null
   /** 1.2.0: true, a held card with no number stamps its first-find date alone (a tree card); unset, no stamp */
   dateStamp?: boolean | null
   /** 1.2.0: true, a Treehopper face prints the credit as given ("Photo: alias"); unset, without a leading "Photo:" */
