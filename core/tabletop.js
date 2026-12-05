@@ -56,6 +56,8 @@ export const TT_DEFAULTED_TOKENS = Object.freeze([
 export const TT_MOD_TOKENS = Object.freeze([
   '--tt-mod-ink', '--tt-mod-ink-2', '--tt-mod-line', '--tt-mod-surface', '--tt-mod-accent', '--tt-mod-fill', '--tt-mod-on-fill',
   '--tt-mod-focus', '--tt-mod-font', '--tt-mod-font-label', '--tt-mod-r', '--tt-mod-r-pill', '--tt-mod-thumb', '--tt-mod-max',
+  // 1.6.8: the EDITOR tag's ground and word (TtEditorTag)
+  '--tt-mod-editor', '--tt-mod-editor-ink',
 ])
 
 // ── The Card room, as a theme config: the base on every .tt (css/themes/cardroom.css); the class only marks it

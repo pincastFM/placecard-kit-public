@@ -239,6 +239,8 @@ export interface ModOwnMark {
 export interface TtModLabels {
   report?: string; reportTitle?: string; send?: string; cancel?: string; reported?: string
   pending?: string; declined?: string; hidden?: string
+  /** 1.6.8: TtEditorTag's word ('EDITOR'); '' renders no tag */
+  editor?: string
   approve?: string; decline?: string; keep?: string; hide?: string; restore?: string
   moderation?: string; queue?: string; alerts?: string; on?: string; off?: string
   /** '{n} waiting' */

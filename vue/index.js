@@ -2,7 +2,8 @@
 // hooks, createTabletop with its Tabletop component, (1.1.0) TtCard, one card off the table in the host's own
 // layout, (1.1.0) the moderation parts with their words and requests, (for 1.5.0) TtPack, the pack a collected
 // card comes out of, (for 1.6.4) TtEmerge, the card rising out of its stop's pin on the map, and (for 1.6.6)
-// useTtStory, a card's story played on its turn. Vue >=3.3.4 <4 as a peer; the .vue files ship as source.
+// useTtStory, a card's story played on its turn, and (for 1.6.8) TtEditorTag, the EDITOR tag on an editor's post.
+// Vue >=3.3.4 <4 as a peer; the .vue files ship as source.
 export { default as TtTable } from './TtTable.vue'
 export { default as TtFace } from './TtFace.vue'
 export { default as TtRail } from './TtRail.vue'
@@ -17,6 +18,7 @@ export { default as TtModChip } from './TtModChip.vue'
 export { default as TtModHide } from './TtModHide.vue'
 export { default as TtModSwitches } from './TtModSwitches.vue'
 export { default as TtModQueue } from './TtModQueue.vue'
+export { default as TtEditorTag } from './TtEditorTag.vue'
 export { default as TtPack } from './TtPack.vue'
 export { default as TtEmerge } from './TtEmerge.vue'
 export { TT_MOD_LABELS, TT_MOD_ENDPOINTS, TtModRequestError, ttModRequest } from './moderation.js'

@@ -413,8 +413,9 @@ const t = computed(() => {
       .map(s => { const k = ttClean(s.k); return { k, v: ttClean(s.v), icon: ttStatIcon(k) } }),
     text: ttClean(c.back),
     held: c.held !== false,
-    // 1.6.8: an editor's open back, a card not held with openBack: true (the app's server decides who is an editor)
-    open: c.held === false && c.openBack === true,
+    // 1.6.8: an editor's open back, a Studio card not held with openBack: true (the app's server decides who is an
+    // editor). The Studio face only: every other face, and its root, renders as without it
+    open: L.value.base === 'studio' && c.held === false && c.openBack === true,
     got: 'Collected' + (date ? ' ' + date : ''),
   }
 })

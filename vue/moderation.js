@@ -14,6 +14,8 @@ export const TT_MOD_LABELS = Object.freeze({
   pending: 'Pending',
   declined: 'Declined',
   hidden: 'Hidden',
+  // TtEditorTag (1.6.8), beside an editor's name on a post
+  editor: 'EDITOR',
   // the admin moves (TtModHide, TtModQueue)
   approve: 'Approve',
   decline: 'Decline',
