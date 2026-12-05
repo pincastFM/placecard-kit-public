@@ -215,6 +215,21 @@ describe('TtFace, the Studio front', () => {
     expect([...st.querySelectorAll('text')].some(t => t.textContent === '0')).toBe(false)
     expect([...st.querySelectorAll('text')].filter(t => t.textContent === '14 OCT 2026')[0].getAttribute('font-size')).toBe('14')
   })
+  it("a host's own no word with no find keeps the number layout, as 1.6.6 drew it (GTFO's gift, 1.19.0)", () => {
+    const st = face(DUFFY({ find: null }), { labels: { no: 'Gift' } }).querySelector('.ttf-pc-stamp')
+    expect(st.hasAttribute('data-spot')).toBe(false)
+    expect([...st.querySelectorAll('text')].some(t => t.textContent === 'Gift')).toBe(true)
+    expect(st.querySelector('path').getAttribute('d')).toBe('M4.6 15.5H83.4M27 15.5V40M4.6 40H83.4')
+    expect([...st.querySelectorAll('text')].filter(t => t.textContent === '14 OCT 2026')[0].getAttribute('font-size')).toBe('9.6')
+    expect(face(DUFFY({ find: null, collected: null }), { labels: { no: 'Gift' } }).querySelector('.ttf-pc-stamp')).not.toBe(null)
+    const nf = face(DUFFY({ find: false }), { labels: { no: 'Gift' } }).querySelector('.ttf-pc-stamp')
+    expect(text(nf)).not.toContain('Gift')
+    expect(nf.querySelector('path').getAttribute('d')).toBe('M4.6 15.5H83.4')
+    // the kit's own word, as TtTable passes its words to every face: the date alone
+    const kw = face(DUFFY({ find: null }), { labels: { no: 'No.' } }).querySelector('.ttf-pc-stamp')
+    expect(text(kw)).not.toContain('No.')
+    expect(kw.querySelector('path').getAttribute('d')).toBe('M4.6 15.5H83.4')
+  })
   it('held with neither a find nor a date: no stamp, as ttStamp (1.19.0)', () => {
     expect(face(DUFFY({ find: null, collected: null })).querySelector('.ttf-pc-stamp')).toBe(null)
     expect(face(DUFFY({ find: false, collected: null })).querySelector('.ttf-pc-stamp')).toBe(null)
