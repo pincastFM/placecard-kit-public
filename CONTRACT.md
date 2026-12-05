@@ -68,7 +68,7 @@ It returns:
 - `held: false` is a missing card. The table counts it under the Missing chip once the person holds another card from its set.
 - The card fields the kit reads are typed in `core/core.d.ts` (`TtCoreCard`). The Studio face also reads `find`, `place` and `inset`.
 - A card's dates print the date part as given. A card that sets `tz`, an IANA time zone (`'America/New_York'`), prints a time with `Z` or an offset on its day in that zone: a card collected at 8:56 PM in New York, stored as `2026-12-05T01:56:00Z`, prints 4 Dec. A bare day (`2026-12-04`) and a time with neither never move, and a zone the runtime doesn't know leaves the date as given (`ttDayIn`, `ttTzOk`). Without `tz`, every date prints as it did before 1.17.0.
-- Three photo fields, each off until a card sets it (1.6.x): `imgFocus` is the photo's focus point, percents or keywords only (`'50% 30%'`, `'center top'`; `ttImgFocus`), drawn as its `object-position`; `caption` is a chip on a photo front's foot, above the credit, two lines at most, gone on a tile; `creditHref` (http or https; a bare host takes https) makes the credit a link, on the art and on the back, on a face `TtCard` or `TtStage` draws. A table's tiles keep the credit as text.
+- Three photo fields, each off until a card sets it (1.18.0): `imgFocus` is the photo's focus point, percents or keywords only (`'50% 30%'`, `'center top'`; `ttImgFocus`), drawn as its `object-position`; `caption` is a chip on a photo front's foot, above the credit, two lines at most, gone on a tile; `creditHref` (http or https; a bare host takes https) makes the credit a link, on the art and on the back, on a face `TtCard` or `TtStage` draws. A table's tiles keep the credit as text.
 - An app's mark is its `color` in `apps`. The Studio face always prints the app's `name` and `site` on its foot, the site without `https://`. On an open card the name links to the site, in a new tab.
 
 ### Host hooks
@@ -124,7 +124,7 @@ When a player reaches a stop, the card comes up out of the stop's pin over the l
 - **The card:** `TtEmerge` in `vue` grows whatever is in its slot (a `TtPack` with the card inside, a `TtCard`, or your own) out of a 30 px disc at the stop, after `delay` ms (`ttEmergeDelay()`: the camera's move and an 80 ms pause). The `dot` slot is the pin's face on the disc. Nothing shows before it starts, and it takes taps only while at rest, so the map around it stays live. `leave()` files it back into the pin. `grow(from)` grows it from a smaller card on screen, as when the pack's card becomes the full card. With reduced motion, `animate: false` or no point, it fades in and out in 200 ms.
 - The kit never moves your map on its own and never hides your player's dot: hide it while the card is up, so it doesn't cover the pin the card grows from.
 
-### The card's dynamics (1.6.x)
+### The card's dynamics (1.18.0)
 
 What a walk app's stop card does around its turn, in the kit, each opt-in. A host that sets none of it renders 1.17.0's markup byte for byte.
 
@@ -225,7 +225,7 @@ A face draws a card, front and back. `TtFace` draws every face, and `TtTable`, `
 |---|---|
 | `Tabletop`, `TtTable` | `nest` (the open set's parent id, or null), `landed` (the id of the `landing` card, once it has dropped onto its pile) |
 | `TtStage` | `closed` (the closed card's id) |
-| `TtCard` | `update:side` (`'front'` or `'back'`), `turnstart` (`{ to }`, 1.6.x: inside the person's gesture that turns it) |
+| `TtCard` | `update:side` (`'front'` or `'back'`), `turnstart` (`{ to }`, 1.18.0: inside the person's gesture that turns it) |
 | `TtRail` | `group`, `chip`, `missing`, `query`, `opening` |
 | `TtSearch` | `query`, `opening` |
 | `TtRuler` | `preview`, `commit` (the card width) |
@@ -393,8 +393,9 @@ What each version added:
   - The `registry` options' `tz`: a held card's `collected` is the collect's day in that zone, in `ttFromAppSet`, `ttFromRegistry` and `ttFromMeCards`. `ttRegOptionsErrors` refuses a zone the runtime doesn't know.
   - With no `tz`, every date, face and collection is 1.16.0's byte for byte. No record, class, label, emit or face changes.
   - The 1.6 line carries the same as 1.6.5, on npm under the tag `kit-1-6`, for apps that stay on that line.
-- **1.6.x:** the card's dynamics (section 3, "The card's dynamics"), each opt-in. A host that sets none of them renders 1.17.0's markup byte for byte, on the server and in the browser.
+- **1.18.0:** the card's dynamics (section 3, "The card's dynamics"), each opt-in. A host that sets none of them renders 1.17.0's markup byte for byte, on the server and in the browser.
   - Card fields `imgFocus`, `caption` and `creditHref` (section 2), with `ttImgFocus` in `core` and types.
   - `TtFace` props `imgFor`, `imgHero`, `largeText` and `creditLink`; the root's `data-large`; the classes `ttf-art-foot` and `ttf-caption`.
   - `TtCard` props `stampIn`, `keyFocus`, `imgFor`, `imgHero` and `largeText`; `readBack` also takes `'all'`; the emit `turnstart`; exposed `stamp()` and `turning()`.
   - `vue`: `useTtStory` and `TT_STORY_MS`, with types. Core stays pure: the audio lives in `vue`.
+  - The 1.6 line carries the same as 1.6.6, on npm under the tag `kit-1-6`, for apps that stay on that line.

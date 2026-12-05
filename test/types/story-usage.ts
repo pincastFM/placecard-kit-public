@@ -1,4 +1,4 @@
-// Compiled by `npm run typecheck`, never run: vue/useTtStory.js's types (1.6.x) the way a host uses them.
+// Compiled by `npm run typecheck`, never run: vue/useTtStory.js's types (1.18.0) the way a host uses them.
 import { ref } from 'vue'
 import { useTtStory, TT_STORY_MS, type TtStory } from '@pincast/placecard-kit/vue/useTtStory.js'
 import { ttImgFocus } from '@pincast/placecard-kit/core'

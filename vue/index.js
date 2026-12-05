@@ -1,7 +1,7 @@
 // The kit's Vue parts (kit CONTRACT.md): the eight table components, the table and hand state, the host
 // hooks, createTabletop with its Tabletop component, (1.1.0) TtCard, one card off the table in the host's own
 // layout, (1.1.0) the moderation parts with their words and requests, (for 1.5.0) TtPack, the pack a collected
-// card comes out of, (for 1.16.0) TtEmerge, the card rising out of its stop's pin on the map, and (for 1.6.x)
+// card comes out of, (for 1.16.0) TtEmerge, the card rising out of its stop's pin on the map, and (for 1.18.0)
 // useTtStory, a card's story played on its turn. Vue >=3.3.4 <4 as a peer; the .vue files ship as source.
 export { default as TtTable } from './TtTable.vue'
 export { default as TtFace } from './TtFace.vue'
@@ -26,4 +26,4 @@ export * from './useTtTable.js'
 export * from './useTtHand.js'
 export * from './useTtStory.js'
 export { setTtHost, ttHead, ttDistUnit, ttLock, ttLocked, ttHtmlLock } from './host.js'
-export const CONTRACT_VERSION = '1.17.0'
+export const CONTRACT_VERSION = '1.18.0'

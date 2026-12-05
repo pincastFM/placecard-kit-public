@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// 1.6.x, the card's dynamics, each opt-in. Unset (no new prop or card field), every scene in dynScenes.js is 1.6.5's
-// markup byte for byte (goldens/dyn, written by 1.6.5's TtFace and TtCard); set, each piece does what it says.
+// 1.18.0, the card's dynamics, each opt-in. Unset (no new prop or card field), every scene in dynScenes.js is 1.17.0's
+// markup byte for byte (goldens/dyn, which 1.17.0's TtFace and TtCard draw); set, each piece does what it says.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
@@ -36,7 +36,7 @@ const card = async (c, props = {}, slots = {}) => {
   return w
 }
 
-describe('unset: 1.6.5\'s markup', () => {
+describe('unset: 1.17.0\'s markup', () => {
   it('every scene matches its golden, and so do the new options at their defaults or refused', () => {
     for (const n of Object.keys(SCENES)) {
       expect(draw(n, C), n).toBe(GOLD(n))

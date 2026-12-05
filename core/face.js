@@ -196,7 +196,7 @@ export const ttPips = (word) => TT_TH_PIPS[ttClean(word).toLowerCase().replace(/
 export const ttCreditText = (s) => ttClean(s).replace(/^photo\s*[:·]\s*/i, '')
 export const ttFaceCredit = (card, data) => (card && card.creditAsGiven === true && ttFaceBase(ttFaceOf(card, data), data) === 'treehopper' ? ttClean(card.credit) : ttCreditText(card && card.credit))
 
-// 1.6.x: a photo's focus point (card.imgFocus) as the art's object-position, or null. One or two parts, each a
+// 1.18.0: a photo's focus point (card.imgFocus) as the art's object-position, or null. One or two parts, each a
 // percent from 0 to 100 or a keyword ('50% 30%', 'center top', 'left'), in an order CSS reads: two keywords one
 // across and one down in either order, a percent first across, a percent second down. Lengths, calc() and anything
 // else give null, so a card's text never reaches a style it did not mean.

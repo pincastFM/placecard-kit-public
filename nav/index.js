@@ -4,4 +4,4 @@
 // runs. Its one dependency is turf's modular packages.
 export { createNavFollower } from './navFollow.js'
 export { arriveCamera, ARRIVE_MS } from './arriveCamera.js'
-export const CONTRACT_VERSION = '1.17.0'
+export const CONTRACT_VERSION = '1.18.0'

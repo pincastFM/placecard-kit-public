@@ -59,7 +59,7 @@ export declare function ttCreditText(s: unknown): string
 /** The card's credit as its face prints it: as given on a Treehopper face with card.creditAsGiven true, else without a
  *  leading "Photo:" (1.2.0) */
 export declare function ttFaceCredit(card: TtCoreCard | null | undefined, data?: { sets?: readonly TtCoreSet[] } | null): string
-/** 1.6.x: a photo's focus point (card.imgFocus) as an object-position: one or two percents (0 to 100) or keywords in
+/** 1.18.0: a photo's focus point (card.imgFocus) as an object-position: one or two percents (0 to 100) or keywords in
  *  an order CSS reads ('50% 30%', 'center top', 'left'), lower case and single spaced; anything else, null */
 export declare function ttImgFocus(v: unknown): string | null
 export interface TtFitMark { lw: number; tl: number }

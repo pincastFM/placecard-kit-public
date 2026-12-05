@@ -1,7 +1,7 @@
-// 1.6.x, the card's dynamics: the scenes whose markup must stay 1.6.5's with no new prop or card field set. Each face
+// 1.18.0, the card's dynamics: the scenes whose markup must stay 1.17.0's with no new prop or card field set. Each face
 // with a photo and without, held and missing, front and back, alone (TtFace, as a table draws it, and with appLink, as
 // TtStage does) and in a TtCard. test/vue/goldens/dyn/*.html were written from these scenes by 1.6.5's TtFace and
-// TtCard (the kit at a04faeb); the tests in test/vue/dyn*.test.js read them.
+// TtCard (the kit at a04faeb), and 1.17.0's draw them byte for byte; the tests in test/vue/dyn*.test.js read them.
 export const IMG = 'https://example.org/filson.jpg'
 export const DATA = () => ({
   apps: [

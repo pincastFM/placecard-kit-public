@@ -293,7 +293,7 @@ const props = defineProps({
   // 1.6.0: the Studio foot's app name is a link to the app's site. TtStage turns it on for the open card; on the
   // table the cell's own button covers the face, so the name stays text there
   appLink: { type: Boolean, default: false },
-  // 1.6.x, each opt-in: the photo at its box's size (a host's function of the card and { w, h, dpr }, returning a
+  // 1.18.0, each opt-in: the photo at its box's size (a host's function of the card and { w, h, dpr }, returning a
   // URL); the photo first (fetchpriority high, loading eager); the credit a link (card.creditHref; TtCard passes it,
   // and appLink does the same); every small size raised (largeText)
   imgFor: { type: Function, default: null },
@@ -509,7 +509,7 @@ onUpdated(() => { if (fadeOn.value || fro) observeFade() })
 watch(fadeOn, () => nextTick(observeFade))
 onBeforeUnmount(() => { if (fro) { fro.disconnect(); fro = null } })
 
-// 1.6.x, the front's photo. Unset (no card.imgFocus, imgFor or imgHero) `art` is null and the template draws the img
+// 1.18.0, the front's photo. Unset (no card.imgFocus, imgFor or imgHero) `art` is null and the template draws the img
 // as before. Set, `art` holds its attributes: src, loading (lazy, or eager with imgHero), fetchpriority (high with
 // imgHero) and the focus point as its object-position. With imgFor the face measures its art box from layout once it
 // is laid out (a ResizeObserver), never while its card turns (a lifted or dragged TtCard or TtStage card), and asks
@@ -579,7 +579,7 @@ onUpdated(() => { if (fitOn.value || aro) observeArt() })
 watch(fitOn, () => nextTick(observeArt))
 onBeforeUnmount(unobserveArt)
 
-// 1.6.x: card.caption, on a photo front's foot; card.creditHref, the credit as a link (http or https, siteHref) where
+// 1.18.0: card.caption, on a photo front's foot; card.creditHref, the credit as a link (http or https, siteHref) where
 // the face is open (creditLink, or appLink). Unset, the credit's markup is as before.
 const cap = computed(() => (L.value.photo && !own.value ? ttClean(props.card.caption) : ''))
 const crHref = computed(() => (props.creditLink || props.appLink ? siteHref(props.card.creditHref) : null))
@@ -1614,7 +1614,7 @@ defineExpose({ sweep, el: root })
 .ttf-pc-punch::after { content: ''; flex: none; width: 4.667cqi; height: 4.667cqi; border-radius: 50%; border: .4cqi dashed var(--ink); background: var(--sf); }
 .ttf-pc-punch[data-on]::after { border-style: solid; background: var(--ink); }
 
-/* ═══ 1.6.x: the card's dynamics, each opt-in ═════════════════════════════════════════════════════════════════════
+/* ═══ 1.18.0: the card's dynamics, each opt-in ═════════════════════════════════════════════════════════════════════
    Every rule below needs markup a host's option adds (an img with imgFor that has no src yet, the caption's foot, a
    credit link, data-large on the root), so a face that sets none draws as before. */
 /* imgFor: until the art box is measured the photo has no src, and shows nothing (no alt text over the art) */
