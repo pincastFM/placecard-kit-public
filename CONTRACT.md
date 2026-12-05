@@ -83,12 +83,12 @@ With no host, there are no head entries, the distance unit is `mi` for the page,
 
 | Subpath | Holds |
 |---|---|
-| `core` | Framework-free ESM: the table's logic, piles, filters, the hand, face logic, map marks, the config and collection checks, the token and class lists, safe storage, the pack's look. Runs in Node. |
-| `vue` | `createTabletop`, `Tabletop`, `TtTable`, `TtFace`, `TtCard`, `TtStage`, `TtRail`, `TtRuler`, `TtSearch`, `TtDay`, `TtPath`, `TtPack`, the moderation parts (`TtReport`, `TtModChip`, `TtModHide`, `TtModSwitches`, `TtModQueue`), `useTtTable`, `useTtHand` and the host hooks. Vue `>=3.3.4 <4` is the one peer; the `.vue` files ship as source. `vue/*.vue` and `vue/*.js` import one file at a time. |
+| `core` | Framework-free ESM: the table's logic, piles, filters, the hand, face logic, map marks, the config and collection checks, the token and class lists, safe storage, the pack's look, the emergence's box and frames. Runs in Node. |
+| `vue` | `createTabletop`, `Tabletop`, `TtTable`, `TtFace`, `TtCard`, `TtStage`, `TtRail`, `TtRuler`, `TtSearch`, `TtDay`, `TtPath`, `TtPack`, `TtEmerge`, the moderation parts (`TtReport`, `TtModChip`, `TtModHide`, `TtModSwitches`, `TtModQueue`), `useTtTable`, `useTtHand` and the host hooks. Vue `>=3.3.4 <4` is the one peer; the `.vue` files ship as source. `vue/*.vue` and `vue/*.js` import one file at a time. |
 | `css/*` | `table.css` (the mechanics tokens and every rule; reads tokens only), `themes/cardroom.css` (the Card room theme), `cardroom.css` (the two joined; `TtTable` loads it), `moderation.css` (the moderation parts, `--tt-mod-*` tokens only). |
 | `planner` | The plan record (version 2), its validator and `upgradeV1()`, the `path` and `day` solvers, `planInput`, `DayRules`, the Directions adapter's interface, the transit router's interface and its OpenTripPlanner helpers (`buildOtpPlanQuery`, `otpPlanToLegs`, `decodePolyline`), and the clock helpers the time rule reads (`wallOf`, `epochOf`, `clockAt`, 1.8.0). Server-safe, no map library. |
 | `contract` | TypeScript types: the config, the collection, the record, theme token names, the moderation shapes. |
-| `nav` | `createNavFollower(map, opts)`: a walking camera that turns the map to the route ahead and moves the camera and the person's dot in the same frame. Its only dependencies are seven `@turf/*` packages. |
+| `nav` | `createNavFollower(map, opts)`: a walking camera that turns the map to the route ahead and moves the camera and the person's dot in the same frame. `arriveCamera(map, lngLat, at, opts)`: the move that frames a stop as its card comes up (below). Its only dependencies are seven `@turf/*` packages. |
 | `arrival` | One arrival check for every app, with each app's rule as config: `checkArrival`, `holdArrival`, `arrivalStep`, `observeArrival`, landing by linger and tap (`landBand`, `landStep`, `holdLanded`, `checkLanded`, on by default, below), and Placecard's own rule (`placecardRule`, `pcCollectCheck`). Server-safe. |
 | `conformance` | `ttConformance`, the shared vitest suite every app runs, its framework-free checks, and `modConformance` for an app's moderation wiring. |
 | `moderation` | Framework-free ESM for your server: the moves and states, `createModeration`, `ntfyAlert`, with types. |
@@ -112,6 +112,15 @@ Two more ways to reach a place besides the reach, on for every app unless its ru
 - `landStep(state, { key, distanceM, live, t, tap }, rule)` is the page's call: with each reading, with `tap: true` on a tap on the mark, and about once a second while it answers `ticking`. It returns `landed` (`'linger'` or `'tap'`) once per place, and `tapOn` while the mark should answer taps. `landBand`, `landClock` and `landDue` are the parts, for a page that keeps its own clocks.
 - `holdLanded(kind, distanceM, rule)` is `holdArrival` for a player who landed. `checkLanded({ distanceM, accuracyM, kind }, rule)` is a server's check of a landing a page reports: the distance, less the rule's accuracy allowance, within the band's hold. The server sees one reading, not the clock.
 - `checkArrival`, `observeArrival`, `holdArrival`, `arrivalStep` and `pcCollectCheck` never read `land`: no verdict of theirs changes.
+
+### Emergence: the card rises from the map
+
+When a player reaches a stop, the card comes up out of the stop's pin over the live map, and goes back into it when the player moves on. Three parts, one per subpath, each usable alone:
+
+- **The box:** `ttCardRect(vw, vh, { top, bottom, chrome })` in `core` is the card's place over the map, always 8:15, and the point the stop goes to (`dotX`, `dotY`). On a phone the card sits at the foot of the screen under a strip of map, with the stop in the strip; from 761 px wide it stands centered with the stop to its left. `top` and `bottom` are the safe area, `chrome` the page's own top bar (60 px unset).
+- **The camera:** `arriveCamera(map, lngLat, { x, y }, { ms, reduced, hold })` in `nav` glides the stop to that point in 1100 ms and holds the camera while it does, so nothing else moves the map. Stop the walking camera (`createNavFollower`'s `stop()`) first. It lets go 150 ms after the move, or with `hold: true` when you call `release()`, and never holds past 1000 ms after the move unless you asked it to.
+- **The card:** `TtEmerge` in `vue` grows whatever is in its slot (a `TtPack` with the card inside, a `TtCard`, or your own) out of a 30 px disc at the stop, after `delay` ms (`ttEmergeDelay()`: the camera's move and an 80 ms pause). The `dot` slot is the pin's face on the disc. Nothing shows before it starts, and it takes taps only while at rest, so the map around it stays live. `leave()` files it back into the pin. `grow(from)` grows it from a smaller card on screen, as when the pack's card becomes the full card. With reduced motion, `animate: false` or no point, it fades in and out in 200 ms.
+- The kit never moves your map on its own and never hides your player's dot: hide it while the card is up, so it doesn't cover the pin the card grows from.
 
 ### The `registry` subpath
 
@@ -208,6 +217,7 @@ A face draws a card, front and back. `TtFace` draws every face, and `TtTable`, `
 | `TtDay` | `close`, `deal`, `map`, `card` (a card's key) |
 | `TtPath` | `close`, `home`, `minutes`, `start`, `end`, `card` (a card's key); 1.8.0: `mode` (the mode picked), `when` (`{ kind: 'now' \| 'at' \| 'by', time: 'HH:MM' \| null }`), `move` (`{ from, to }`, indexes in the order given), `remove` (a via's index), `add-open`, `add-close`; 1.11.0: `no-destination` (`true` or `false`, the check's new state) |
 | `TtPack` | `done`, once, when the card is out of the pack |
+| `TtEmerge` | `landed` (`{ animated }`, once, when the card is at rest), `left` (once it has filed back into the pin) |
 | `TtReport` | `reported` (`{ kind, ref, reason, already }`) |
 | `TtModHide` | `moved` (`{ move, kind, ref, result }`) |
 | `TtModQueue` | `update:tab`, `counts`, `moved` (`{ move, row, result }`), `denied` |
@@ -358,3 +368,7 @@ What each version added:
   - `arrivalRuleErrors` accepts and checks `land`, `false` included. A 1.14.0 validator reports `land` as not a rule key, so an app that validates other apps' rules moves to 1.15.0 before any app writes `land`.
   - The 1.6 line carries the same landing as 1.6.3, on npm under the tag `kit-1-6`, for apps that stay on that line.
   - No record, class, label, emit or face changes.
+- **1.6.x:** the emergence, the card rising from the map (section 3, "Emergence: the card rises from the map"). New parts only, so a host that uses none of them renders what it rendered before.
+  - `core`: `ttCardRect`, `ttEmergeOrigin`, `ttEmergeRadius`, `ttDiscFrom`, `ttEmergeFrames`, `ttGrowFrom`, `ttEmergeDelay`, `TT_EMERGE_MS`, `TT_EMERGE_EASE`, `TT_EMERGE_DISC` and `TT_EMERGE_WIDE`, with types.
+  - `nav`: `arriveCamera` and `ARRIVE_MS`, with types.
+  - `vue`: `TtEmerge`, with the classes `tt-em`, `tt-em-box`, `tt-em-card` and `tt-em-dot` and the emits `landed` and `left`. `TtPack` and `TtCard` are unchanged.

@@ -12,4 +12,5 @@ export * from './print.js'
 export * from './tabletop.js'
 export * from './classes.js'
 export * from './pack.js'
+export * from './emerge.js'
 export declare const CONTRACT_VERSION: string

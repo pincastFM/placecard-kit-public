@@ -1,7 +1,8 @@
 // The kit's Vue parts (kit CONTRACT.md): the eight table components, the table and hand state, the host
 // hooks, createTabletop with its Tabletop component, (1.1.0) TtCard, one card off the table in the host's own
-// layout, (1.1.0) the moderation parts with their words and requests, and (for 1.5.0) TtPack, the pack a collected
-// card comes out of. Vue >=3.3.4 <4 as a peer; the .vue files ship as source.
+// layout, (1.1.0) the moderation parts with their words and requests, (for 1.5.0) TtPack, the pack a collected
+// card comes out of, and (for 1.6.x) TtEmerge, the card rising out of its stop's pin on the map. Vue >=3.3.4 <4
+// as a peer; the .vue files ship as source.
 export { default as TtTable } from './TtTable.vue'
 export { default as TtFace } from './TtFace.vue'
 export { default as TtRail } from './TtRail.vue'
@@ -17,6 +18,7 @@ export { default as TtModHide } from './TtModHide.vue'
 export { default as TtModSwitches } from './TtModSwitches.vue'
 export { default as TtModQueue } from './TtModQueue.vue'
 export { default as TtPack } from './TtPack.vue'
+export { default as TtEmerge } from './TtEmerge.vue'
 export { TT_MOD_LABELS, TT_MOD_ENDPOINTS, TtModRequestError, ttModRequest } from './moderation.js'
 export { default as Tabletop } from './Tabletop.vue'
 export { createTabletop } from './createTabletop.js'

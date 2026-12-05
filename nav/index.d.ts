@@ -49,4 +49,27 @@ export interface NavFollower {
 
 export function createNavFollower(map: any, opts?: NavFollowerOptions): NavFollower
 
+export interface ArriveCameraOptions {
+  /** the move's length in ms; 1100 unset (ARRIVE_MS) */
+  ms?: number
+  /** true: the camera jumps (0 ms) */
+  reduced?: boolean
+  /** true: the camera stays held until release(); unset, released 150 ms after the move, and 1000 ms after at most */
+  hold?: boolean
+}
+
+export interface ArriveCamera {
+  /** gives the camera back; safe to call more than once */
+  release(): void
+  /** resolves once the hold is released, on any path */
+  readonly done: Promise<void>
+  readonly active: boolean
+}
+
+/** The move's length unset, 1100 ms */
+export const ARRIVE_MS: number
+
+/** Glides the stop to `at` (the map container's px) and holds the camera while it does (for 1.6.x) */
+export function arriveCamera(map: any, lngLat: LngLatPair, at: { x: number; y: number }, opts?: ArriveCameraOptions): ArriveCamera
+
 export const CONTRACT_VERSION: string
