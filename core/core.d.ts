@@ -13,6 +13,9 @@ export interface TtCoreCard {
   numbers?: Readonly<Record<string, number>> | null
   /** false: a missing card (the table prints it whole) */
   held?: boolean
+  /** 1.6.8, the Studio face: true on a card not held, the editor's open back (its stat values and story, no lock;
+   *  "Not yet found", no stamp, no date). The app sets it on its server for an editor only. Unset, as before */
+  openBack?: boolean | null
   title?: string
   rarity?: string | null
   rarityRank?: number | null
