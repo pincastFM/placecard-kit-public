@@ -60,14 +60,15 @@
             <g fill="none" :stroke="PC.strike">
               <rect x="2.2" y="2.2" width="83.6" height="61.6" stroke-width="1.6" />
               <rect x="4.6" y="4.6" width="78.8" height="56.8" stroke-width=".7" />
-              <path d="M4.6 15.5H83.4M27 15.5V40M4.6 40H83.4" stroke-width=".7" />
+              <path :d="pc.find !== '' ? 'M4.6 15.5H83.4M27 15.5V40M4.6 40H83.4' : 'M4.6 15.5H83.4'" stroke-width=".7" />
               <path v-if="pc.place" d="M20 61H80" stroke-width=".5" stroke-dasharray="1 1.2" />
             </g>
             <g :fill="PC.strike">
               <text class="ttf-pc-j" x="44" y="12.2" font-size="5.2" font-weight="700" letter-spacing=".62" text-anchor="middle">{{ pc.stampHead }}</text>
-              <text class="ttf-pc-b" x="15.8" y="33" font-size="12" font-weight="800" text-anchor="middle">{{ pc.noWord }}</text>
-              <text class="ttf-pc-b" x="30" y="36.6" font-size="22" font-weight="900">{{ pc.find }}</text>
-              <text class="ttf-pc-b" x="8" y="50.6" font-size="9.6" font-weight="800">{{ pc.date }}</text>
+              <text v-if="pc.find !== ''" class="ttf-pc-b" x="15.8" y="33" font-size="12" font-weight="800" text-anchor="middle">{{ pc.noWord }}</text>
+              <text v-if="pc.find !== ''" class="ttf-pc-b" x="30" y="36.6" font-size="22" font-weight="900">{{ pc.find }}</text>
+              <text v-if="pc.find !== ''" class="ttf-pc-b" x="8" y="50.6" font-size="9.6" font-weight="800">{{ pc.date }}</text>
+              <text v-else class="ttf-pc-b" x="44" y="42" font-size="14" font-weight="800" text-anchor="middle">{{ pc.date }}</text>
               <template v-if="pc.place">
                 <text class="ttf-pc-j" x="8" y="59.4" font-size="5.4" font-weight="600" letter-spacing=".54">{{ pc.per }}</text>
                 <text class="ttf-pc-j" x="22" y="59.4" font-size="6.2" font-weight="700" letter-spacing=".74">{{ pc.place }}</text>
