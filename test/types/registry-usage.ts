@@ -20,6 +20,9 @@ const card: TtRegCard = ttFromRegistry({ app_id: 'bird-walk', set_id: 'prospect-
 is<string>(ttRegFace(ttRegFields({ app: 'bird-walk', set: 'prospect-park', key: 'robin' }), set, rules))
 const me: TtRegCollection = ttFromMeCards(null, { ...rules, sort: 'newest' })
 const outside: TtCollection = ttFromAppSet({ id: 'prospect-park', app: 'bird-walk', name: 'Birds', cards: [{ key: 'robin', type: 'bird', title: 'Robin' }] }, { cards: [{ key: 'robin', collectedAt: '2026-11-01T00:00:00Z' }] }, rules)
+// 1.17.0: the collect's day in the app's time zone
+is<TtCollection>(ttFromAppSet({ id: 'p', app: 'bird-walk', name: 'Birds' }, { cards: [{ key: 'robin', collectedAt: new Date() }] }, { ...rules, tz: 'America/New_York' }))
+is<string | null | undefined>(({ ...rules, tz: 'America/New_York' } as TtRegRules).tz)
 is<boolean>(card.held)
 is<number>(me.cards.length + outside.cards.length)
 // @ts-expect-error a card needs its key

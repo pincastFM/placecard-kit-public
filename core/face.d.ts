@@ -35,12 +35,17 @@ export declare const TT_STUDIO_WL_MIN: number
 export declare function ttStudioAccent(accent: unknown): string | null
 export declare function ttPad2(n: number): string
 export declare function ttNumberLabel(n: number | string | null | undefined, words?: TtNoWords | null): string
-/** 'Apr 19, 2022' */
-export declare function ttFmtDate(iso: unknown): string
-/** '19 APR 22' */
-export declare function ttStampDate(iso: unknown): string
-/** 1.4.0: the Studio stamp's date, "14 OCT 2026" */
-export declare function ttStampDateLong(iso: unknown): string
+/** 1.17.0: true when tz is a time zone this runtime's Intl knows ('America/New_York', 'UTC') */
+export declare function ttTzOk(tz: unknown): boolean
+/** 1.17.0: the day a date names, 'YYYY-MM-DD': in tz when it is a time with Z or an offset and tz is a zone Intl
+ *  knows, else the string's own date part; '' when it starts with none */
+export declare function ttDayIn(iso: unknown, tz?: string | null): string
+/** 'Apr 19, 2022'. 1.17.0: tz, as ttDayIn's */
+export declare function ttFmtDate(iso: unknown, tz?: string | null): string
+/** '19 APR 22'. 1.17.0: tz, as ttDayIn's */
+export declare function ttStampDate(iso: unknown, tz?: string | null): string
+/** 1.4.0: the Studio stamp's date, "14 OCT 2026". 1.17.0: tz, as ttDayIn's */
+export declare function ttStampDateLong(iso: unknown, tz?: string | null): string
 /** n and no for a numbered card; n null and no '' for a date-only stamp or a missing card's spot (1.2.0) */
 export interface TtStampMark { n: number | null; no: string; date: string; spot?: string }
 /** A held card with a number ("No. N" over its date), else with a first-find date and card.dateStamp true (the date

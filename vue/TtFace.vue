@@ -350,7 +350,7 @@ const t = computed(() => {
   const c = props.card
   const th = L.value.base === 'treehopper'
   const no = ttNumberLabel(c.number, props.labels)
-  const date = ttFmtDate(c.collected)
+  const date = ttFmtDate(c.collected, c.tz)
   return {
     th,
     no,
@@ -430,14 +430,14 @@ const pc = computed(() => {
     footCredit: credit ? up([photo, credit.split(',')[0]].filter(Boolean).join(' ')) : '',
     credit: credit ? (photo ? photo + ': ' + credit : credit) : '',
     find,
-    date: ttStampDateLong(c.collected),
+    date: ttStampDateLong(c.collected, c.tz),
     place: up(c.place),
     dist,
     noWord: ttClean(word('no', 'No.')),
     stampHead: up(word('stampHead', 'Placecard · Collected')),
     per: up(word('per', 'Per')),
     toGo: up(word('toGo', 'To go')),
-    stampLabel: ['Collected stamp', find ? ttClean(word('no', 'No.')) + ' ' + find : '', ttStampDateLong(c.collected)].filter(Boolean).join(', '),
+    stampLabel: ['Collected stamp', find ? ttClean(word('no', 'No.')) + ' ' + find : '', ttStampDateLong(c.collected, c.tz)].filter(Boolean).join(', '),
     spotLabel: 'Empty stamp spot' + (dist ? ', ' + ttClean(c.spot) + ' to go' : ''),
     foundWord: ttClean(word('firstFound', 'First found')),
     notFoundWord: ttClean(word('notYetFound', 'Not yet found')),

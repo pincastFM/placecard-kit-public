@@ -3,6 +3,7 @@
 import {
   CONTRACT_VERSION, TT_CARDROOM_THEME, TT_ICON, TT_FACES, clock, crBar, crHead, handAdd, handToggle, safeLocal,
   _resetSafeStorageMemory, ttFilter, ttGroup, ttSort, ttRow, ttNest, ttLook, ttStamp, ttFaceCredit, ttCheckConfig, wall,
+  ttDayIn, ttTzOk, ttFmtDate, ttStampDateLong,
   type TtCoreCard, type TtGroup, type HandEntry,
 } from '@pincast/placecard-kit/core'
 import {
@@ -46,6 +47,14 @@ is<Tree[]>(ttNest(species).cards)
 is<{ n: number | null; no: string; date: string; spot?: string } | null>(ttStamp({ id: 'x', number: 4, collected: '2022-04-19' }))
 is<string | undefined>(ttStamp({ id: 'x', held: false, spot: '0.3 mi' })?.spot)
 is<string | undefined>(ttStamp({ id: 'x', collected: '2022-04-19', dateStamp: true })?.date)
+// 1.17.0: a card's dates in its time zone
+is<string | undefined>(ttStamp({ id: 'x', number: 4, collected: '2026-12-05T01:56:00Z', tz: 'America/New_York' })?.date)
+is<string>(ttDayIn('2026-12-05T01:56:00Z', 'America/New_York'))
+is<string>(ttDayIn('2026-12-05'))
+is<boolean>(ttTzOk('UTC'))
+is<string>(ttFmtDate('2026-12-05T01:56:00Z', null) + ttStampDateLong('2026-12-05T01:56:00Z', 'America/New_York'))
+// @ts-expect-error a zone is a string
+ttDayIn('2026-12-05T01:56:00Z', -5)
 is<string>(ttFaceCredit({ id: 'x', face: 'treehopper', credit: 'Photo: alias', creditAsGiven: true }))
 
 // The hand and the clock

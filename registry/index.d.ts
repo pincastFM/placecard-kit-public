@@ -208,6 +208,9 @@ export interface TtRegRules {
   rules?: Record<string, TtRegAppRule> | null
   /** Placecard's home (default TT_PLACECARD_BASE) */
   base?: string | null
+  /** 1.17.0: an IANA time zone ('America/New_York'): a held card's collected day is the collect's day there
+   *  (default: the date part as given, a Date's UTC day) */
+  tz?: string | null
 }
 export interface TtRegOptions extends TtRegRules {
   [k: string]: unknown

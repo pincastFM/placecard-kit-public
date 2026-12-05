@@ -23,6 +23,9 @@ export interface TtCoreCard {
   added?: number | string | null
   /** the first-find date, YYYY-MM-DD (the Treehopper stamp) */
   collected?: string | null
+  /** 1.17.0: an IANA time zone ('America/New_York'): a collected time with Z or an offset prints its day there;
+   *  unset, every date prints its date part as given */
+  tz?: string | null
   face?: string | null
   print?: boolean
   accent?: string | null
