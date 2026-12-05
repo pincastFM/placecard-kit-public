@@ -67,6 +67,7 @@ It returns:
 - `load()` checks the lists, `rarities`, and that every card's face and every set's `meta.face` is in `config.faces` (`ttCollectionErrors`, at most 20 lines and a count of the rest). It reads each card's face the way the table will, so a card that takes the app's own face from its set passes with that face declared only in the config.
 - `held: false` is a missing card. The table counts it under the Missing chip once the person holds another card from its set.
 - The card fields the kit reads are typed in `core/core.d.ts` (`TtCoreCard`). The Studio face also reads `find`, `place` and `inset`.
+- A card's dates print the date part as given. A card that sets `tz`, an IANA time zone (`'America/New_York'`), prints a time with `Z` or an offset on its day in that zone: a card collected at 8:56 PM in New York, stored as `2026-12-05T01:56:00Z`, prints 4 Dec. A bare day (`2026-12-04`) and a time with neither never move, and a zone the runtime doesn't know leaves the date as given (`ttDayIn`, `ttTzOk`). Without `tz`, every date prints as it did before 1.6.5.
 - An app's mark is its `color` in `apps`. The Studio face always prints the app's `name` and `site` on its foot, the site without `https://`. On an open card the name links to the site, in a new tab.
 
 ### Host hooks
@@ -135,13 +136,14 @@ When a player reaches a stop, the card comes up out of the stop's pin over the l
   - `rarities` (`{ [kind]: words }`, low to high) and `ladder` (the words a card ranks on when its set's kind has no list).
   - `rules`: hooks per app id (`face`, `set`, `card`, `offTable`) for whatever your app does differently.
   - `base`: Placecard's home, `TT_PLACECARD_BASE` (`https://placecard.io`) unless you pass another.
+  - `tz`: your app's IANA time zone (`'America/New_York'`). A held card's `collected` is then the collect's day in that zone; without it, the date part as given, or a `Date`'s day in UTC. A zone the runtime doesn't know is refused.
 - By default, a card takes its set's `meta.face` when that's a kit face or one you declared, else your app's `face`, else `destination` (`TT_REG_DEFAULT_FACE`). A `rules[app].face` hook that answers comes before all three. The card's accent is your app's color, its rarity ranks on Placecard's order (`TT_PLACECARD_RARITIES`, Widespread to Unique) unless you pass `rarities` or `ladder`, and its link is its Placecard card page, `<base>/card/<app>/<set>/<key>`.
 - A set keeps its `meta.face` only when that's a kit face or one you declared, and `load()` then checks it against `config.faces`. So pass the subpath and `createTabletop` the same faces.
 - Bad input throws one `TypeError` that lists every problem, and a field the subpath doesn't read is never a problem. `ttAppSetErrors` and `ttRegOptionsErrors` return the same list without throwing. Lookups by app id or kind read only the options' own keys, so an app called `constructor` is an app like any other.
 
 ## 4. What apps override, and what they never override
 
-**Apps override:** the data (`source`, and the `registry` options that map it), the faces (the kit's, or their own by `base` or `component`), the theme tokens, the map, the labels, the links, the solver rules (`DayRules`), the arrival rules (`ArrivalRule`), what is offered (modes, groups, sorts, filters, starting widths), and the hand's store and key.
+**Apps override:** the data (`source`, and the `registry` options that map it), the time zone a card's dates print in (`tz`, section 2), the faces (the kit's, or their own by `base` or `component`), the theme tokens, the map, the labels, the links, the solver rules (`DayRules`), the arrival rules (`ArrivalRule`), what is offered (modes, groups, sorts, filters, starting widths), and the hand's store and key.
 
 **Landing's named overrides.** Linger and tap are on for every app with `ARRIVAL_LAND`'s numbers. An app that differs says so in its rule's `land`, and is listed here:
 
@@ -275,3 +277,8 @@ What each version added:
   - `core`: `ttCardRect`, `ttEmergeOrigin`, `ttEmergeRadius`, `ttDiscFrom`, `ttEmergeFrames`, `ttGrowFrom`, `ttEmergeDelay`, `TT_EMERGE_MS`, `TT_EMERGE_EASE`, `TT_EMERGE_DISC` and `TT_EMERGE_WIDE`, with types.
   - `nav`: `arriveCamera` and `ARRIVE_MS`, with types.
   - `vue`: `TtEmerge`, with the classes `tt-em`, `tt-em-box`, `tt-em-card` and `tt-em-dot` and the emits `landed` and `left`. `TtPack` and `TtCard` are unchanged.
+- **1.6.5:** a card's dates in its time zone, off until an app sets one (section 2, the collection, and section 3, the `registry` subpath). It adds an optional field, an option and two functions, which is a minor's kind of change, and takes a patch number because 1.7.0 is already taken. On npm it carries the tag `kit-1-6`, and `latest` stays on the newest release.
+  - A card's `tz`: `ttFmtDate`, `ttStampDate` and `ttStampDateLong` take it as a second argument, and `ttStamp` and `TtFace` read it from the card. New in `core`: `ttDayIn` and `ttTzOk`, with types.
+  - The `registry` options' `tz`: a held card's `collected` is the collect's day in that zone, in `ttFromAppSet`, `ttFromRegistry` and `ttFromMeCards`. `ttRegOptionsErrors` refuses a zone the runtime doesn't know.
+  - With no `tz`, every date, face and collection is 1.6.4's byte for byte. No record, class, label, emit or face changes.
+  - The main line carries the same as 1.17.0.

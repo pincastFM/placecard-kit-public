@@ -18,7 +18,7 @@
 // Pure functions over plain data: no Vue, no fetch, no storage, no Node-only API. Every entry point checks its input
 // and refuses a bad one with one TypeError listing each problem; a field it does not read is never a problem.
 import { CONTRACT_VERSION } from '../core/index.js'
-import { TT_FACES, TT_FACE_ID_RE } from '../core/face.js'
+import { TT_FACES, TT_FACE_ID_RE, ttDayIn, ttTzOk } from '../core/face.js'
 import { ttAppIdOk } from '../core/tabletop.js'
 
 export { CONTRACT_VERSION }
@@ -59,8 +59,14 @@ function ownPage(v) {
   } catch { return null }
 }
 const OPEN_PLACECARD = 'Open in Placecard'
-function isoDay(v) {
-  if (v instanceof Date) return isNaN(v) ? null : v.toISOString().slice(0, 10)
+// A collect's day: the date part as given, or a Date's UTC day. 1.6.5: with options.tz, a time with Z or an offset,
+// and a Date, take their day in that zone (ttDayIn); a bare day never moves
+function isoDay(v, tz) {
+  if (v instanceof Date) {
+    if (isNaN(v)) return null
+    return tz == null ? v.toISOString().slice(0, 10) : ttDayIn(v.toISOString(), tz) || null
+  }
+  if (tz != null) return ttDayIn(v, tz) || null
   const m = /^\d{4}-\d{2}-\d{2}/.exec(String(v || ''))
   return m ? m[0] : null
 }
@@ -102,7 +108,7 @@ function appEntry(o, id) {
   return out
 }
 // The shared rules, without one call's own options (set, holding, meta, total, held, sets, cards, sort)
-const RULE_KEYS = ['apps', 'faces', 'face', 'photo', 'rarities', 'ladder', 'rules', 'base']
+const RULE_KEYS = ['apps', 'faces', 'face', 'photo', 'rarities', 'ladder', 'rules', 'base', 'tz']
 function rulesOf(o) {
   const out = {}
   for (const k of RULE_KEYS) if (o[k] !== undefined) out[k] = o[k]
@@ -123,6 +129,8 @@ const RULE_HOOKS = ['face', 'set', 'card', 'offTable']
  *   ladder    the words a card ranks on when its set kind has no list (default Placecard's order)
  *   rules     { [app id]: { face?, set?, card?, offTable? } }: what one app does differently (each a function)
  *   base      Placecard's home (default https://placecard.io)
+ *   tz        1.6.5: an IANA time zone ('America/New_York'): a held card's collected day is the collect's day there
+ *             (default: the date part as given, a Date's UTC day)
  */
 export function ttRegOptionsErrors(options) {
   if (options == null) return []
@@ -166,6 +174,7 @@ export function ttRegOptionsErrors(options) {
     }
   }
   if (o.base != null && !https(o.base)) errs.push("options.base: Placecard's home, an http(s) address with no trailing slash")
+  if (o.tz != null && !ttTzOk(o.tz)) errs.push("options.tz: an IANA time zone this runtime knows, such as 'America/New_York'")
   // one call's own
   if (o.set != null && !isObj(o.set)) errs.push('options.set: the card\'s set, as ttSetFromRegistry gives it')
   if (o.holding != null && typeof o.holding !== 'boolean' && !isObj(o.holding)) errs.push('options.holding: true, false, null or { collected, added }')
@@ -224,15 +233,15 @@ export function ttRegCredit(r) {
 
 // holding: undefined (a tile is held when `mine`, a row is held with no date), null or false (not held: a Missing
 // card), true (held, no date), or { collected, added } (held; collected a date, added higher for newer)
-function holdingOf(c, h) {
+function holdingOf(c, h, tz) {
   const none = { held: false, collected: null, added: null }
   if (h === undefined) {
     if (!isTile(c)) return { held: true, collected: null, added: null }
-    return c.mine === true ? { held: true, collected: isoDay(c.sort_at ?? c.collected_at), added: null } : none
+    return c.mine === true ? { held: true, collected: isoDay(c.sort_at ?? c.collected_at, tz), added: null } : none
   }
   if (!h) return none
   if (h === true) return { held: true, collected: null, added: null }
-  return { held: true, collected: isoDay(h.collected), added: numOr(h.added) }
+  return { held: true, collected: isoDay(h.collected, tz), added: numOr(h.added) }
 }
 
 /**
@@ -386,7 +395,7 @@ function cardOf(card, o) {
     credit: ttRegCredit(r),
     href: own || page,
     action: setAction || (own ? (app && app.name ? `Open in ${app.name}` : 'Open') : OPEN_PLACECARD),
-    ...holdingOf(card, o.holding),
+    ...holdingOf(card, o.holding, o.tz),
     ref: {
       app: r.app, set: r.set, key: r.key, uuid: r.uuid, cardType: r.type, lat: r.lat, lng: r.lng,
       photo: r.image, place: r.place, address: d.address || null, placecard: page, retired: r.retired,

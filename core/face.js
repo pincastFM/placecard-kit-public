@@ -111,19 +111,62 @@ export const ttPad2 = (n) => (n < 10 ? '0' + n : String(n))
 // 1.1.0: words.no, the number's word ("No." unset); an empty word leaves the number alone
 const ttNo = (words, n) => { const w = words && words.no != null ? String(words.no) : 'No.'; return w ? w + ' ' + n : String(n) }
 export const ttNumberLabel = (n, words) => (n == null || n === '' ? '' : ttNo(words, ttPad2(Number(n))))
-export function ttFmtDate(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''))
+// 1.6.5, opt-in: the day in a time zone. A card's dates take the date part of the string as given; a card that
+// sets tz (an IANA zone, 'America/New_York') prints a time with Z or an offset ('2026-12-05T01:56:00Z') on its day
+// in that zone (4 Dec). A bare day ('2026-12-04') and a time with neither never move, and a zone Intl does not know
+// leaves the date part as given. With no tz every date prints as it did before.
+const TT_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})/
+const TT_TIME_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)$/i
+const ttDayFmts = new Map()
+function ttDayFmt(tz) {
+  if (ttDayFmts.has(tz)) return ttDayFmts.get(tz)
+  let f = null
+  try { f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }) } catch { f = null }
+  if (ttDayFmts.size >= 64) ttDayFmts.clear()
+  ttDayFmts.set(tz, f)
+  return f
+}
+// true when tz is a time zone this runtime's Intl knows ('America/New_York', 'UTC')
+export const ttTzOk = (tz) => typeof tz === 'string' && tz !== '' && ttDayFmt(tz) !== null
+// The day a date names, 'YYYY-MM-DD', in tz when it is a time with Z or an offset and tz is a zone Intl knows, else
+// the string's own date part; '' when it does not start with one
+export function ttDayIn(iso, tz) {
+  const s = String(iso || '')
+  const m = TT_DAY_RE.exec(s)
+  if (!m) return ''
+  if (!ttTzOk(tz)) return m[0]
+  const t = TT_TIME_RE.exec(s)
+  if (!t) return m[0]
+  const [y, mo, d, h, mi] = [t[1], t[2], t[3], t[4], t[5]].map(Number)
+  const sec = Number(t[6] || 0)
+  const ms = t[7] ? Math.floor(Number(t[7]) * 1000) : 0
+  if (y < 1000 || mo < 1 || mo > 12 || d < 1 || h > 23 || mi > 59 || sec > 59) return m[0]
+  if (new Date(Date.UTC(y, mo - 1, d)).getUTCDate() !== d) return m[0]
+  let off = 0
+  if (t[8].toUpperCase() !== 'Z') {
+    const z = /^([+-])(\d{2}):?(\d{2})?$/.exec(t[8])
+    const oh = Number(z[2]), om = Number(z[3] || 0)
+    if (oh > 23 || om > 59) return m[0]
+    off = (z[1] === '-' ? -1 : 1) * (oh * 60 + om)
+  }
+  const at = Date.UTC(y, mo - 1, d, h, mi, sec, ms) - off * 60000
+  const p = Object.fromEntries(ttDayFmt(tz).formatToParts(new Date(at)).map(x => [x.type, x.value]))
+  return /^\d{4}$/.test(p.year) && /^\d{2}$/.test(p.month) && /^\d{2}$/.test(p.day) ? `${p.year}-${p.month}-${p.day}` : m[0]
+}
+export function ttFmtDate(iso, tz) {
+  const m = TT_DAY_RE.exec(ttDayIn(iso, tz))
   return m ? MONTHS[Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1] : ''
 }
-// The stamp's date, "19 APR 22" (day, month, two-digit year, in capitals)
-export function ttStampDate(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''))
+// The stamp's date, "19 APR 22" (day, month, two-digit year, in capitals). 1.6.5: tz, as ttDayIn's
+export function ttStampDate(iso, tz) {
+  const m = TT_DAY_RE.exec(ttDayIn(iso, tz))
   const mon = m && MONTHS[Number(m[2]) - 1]
   return mon ? Number(m[3]) + ' ' + mon.toUpperCase() + ' ' + m[1].slice(2) : ''
 }
-// 1.4.0: the Studio stamp's date, "14 OCT 2026" (as the design board writes it: day, month in capitals, the full year)
-export function ttStampDateLong(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''))
+// 1.4.0: the Studio stamp's date, "14 OCT 2026" (as the design board writes it: day, month in capitals, the full year).
+// 1.6.5: tz, as ttDayIn's
+export function ttStampDateLong(iso, tz) {
+  const m = TT_DAY_RE.exec(ttDayIn(iso, tz))
   const mon = m && MONTHS[Number(m[2]) - 1]
   return mon ? Number(m[3]) + ' ' + mon.toUpperCase() + ' ' + m[1] : ''
 }
@@ -139,7 +182,7 @@ export function ttStamp(card, words) {
     const spot = ttClean(c.spot)
     return spot ? { n: null, no: '', date: '', spot } : null
   }
-  const date = ttStampDate(c.collected)
+  const date = ttStampDate(c.collected, c.tz)
   const n = c.number == null || c.number === '' ? NaN : Number(c.number)
   if (Number.isFinite(n)) return { n, no: ttNo(words, n), date }
   return date && c.dateStamp === true ? { n: null, no: '', date } : null
