@@ -1622,7 +1622,9 @@ defineExpose({ sweep, el: root })
 
 /* card.caption: a chip on the photo's foot, above the credit, beside the stamp; two lines at most and never wider
    than the room left of the stamp, so it stays inside a fixed art block at any zoom. Gone on a tile (under 150) and
-   when the photo fails. The credit sits in the same foot, in its own place. */
+   when the photo fails. The credit sits in the same foot, in its own place. The chip's top and bottom room is a
+   border in its own color, not padding: overflow clips at the padding edge, so a padded box would show the top of
+   a third line under the second. */
 .ttf-art-foot {
   position: absolute; z-index: 2; left: 0; right: 0; bottom: 0;
   display: flex !important; flex-direction: column; align-items: flex-start; pointer-events: none;
@@ -1636,26 +1638,26 @@ defineExpose({ sweep, el: root })
 .ttf-noimg .ttf-caption { display: none !important; }
 .ttf-c20 .ttf-art-foot { left: 2.7cqi; right: 2.7cqi; bottom: 2.7cqi; gap: 1.6cqi; }
 .ttf-c20 .ttf-caption {
-  max-width: 86%; padding: .3em .7em; border-radius: 1.07cqi;
-  font: 600 var(--f-credit)/1.3 var(--ft); background: rgba(255, 246, 232, .92); color: var(--ink);
+  max-width: 86%; padding: 0 .7em; border-block: .3em solid rgba(255, 246, 232, .92); border-radius: 1.07cqi;
+  font: 600 var(--f-credit)/1.3 var(--ft); background: rgba(255, 246, 232, .92) padding-box; color: var(--ink);
 }
 .ttf-th.ttf-front .ttf-art-foot { gap: calc(3px + 1.6cqi); }
 .ttf-th.ttf-front .ttf-art-foot > .ttf-credit { align-self: stretch; }
 .ttf-th.ttf-front .ttf-caption {
-  margin-left: calc(3px + 2.4cqi); max-width: calc(100% - 52px - 18.8cqi); padding: .3em .55em; border-radius: 2px;
-  font: 500 calc(7.6px + 1cqi)/1.25 var(--ft); font-stretch: 85%;
-  background: var(--tf-paper); color: var(--tf-ink); box-shadow: inset 0 0 0 1px var(--tf-ink);
+  margin-left: calc(3px + 2.4cqi); max-width: calc(100% - 52px - 18.8cqi); padding: 0 .55em;
+  border-block: .3em solid var(--tf-paper); border-radius: 2px; font: 500 calc(7.6px + 1cqi)/1.25 var(--ft); font-stretch: 85%;
+  background: var(--tf-paper) padding-box; color: var(--tf-ink); outline: 1px solid var(--tf-ink); outline-offset: -1px;
 }
 .ttf-th.ttf-front .ttf-caption:last-child { margin-bottom: calc(3px + 2.4cqi); }
 .ttf-pc.ttf-front .ttf-art-foot { gap: 2.667cqi; }
 .ttf-pc.ttf-front .ttf-art-foot > .ttf-credit { align-self: stretch; }
 .ttf-pc.ttf-front .ttf-caption {
-  margin-left: 2.667cqi; max-width: calc(100% - 37.333cqi); padding: 1cqi 2cqi;
-  font: 500 3cqi/1.3 var(--pc-jo); letter-spacing: .02em; background: var(--ink); color: var(--sf);
+  margin-left: 2.667cqi; max-width: calc(100% - 37.333cqi); padding: 0 2cqi; border-block: 1cqi solid var(--ink);
+  font: 500 3cqi/1.3 var(--pc-jo); letter-spacing: .02em; background: var(--ink) padding-box; color: var(--sf);
 }
 .ttf-pc.ttf-front .ttf-caption:last-child { margin-bottom: 2.667cqi; }
 @container ttf (width < 240px) {
-  .ttf-pc.ttf-front .ttf-caption { margin-bottom: 3cqi; max-width: calc(100% - 44.667cqi); font-size: 4.167cqi; }
+  .ttf-pc.ttf-front .ttf-caption { margin-bottom: 3cqi; max-width: calc(100% - 44.667cqi); font-size: 4.167cqi; line-height: 1.4; }
 }
 @container ttf (width < 150px) {
   .ttf-caption { display: none !important; }
@@ -1690,6 +1692,15 @@ a.ttf-credit:focus-visible, a.ttf-bk-credit:focus-visible { outline: 2px solid c
   .ttf-pc[data-print][data-large] .ttf-furn { font-size: max(12px, 2.333cqi); }
   .ttf-pc[data-print][data-large] .ttf-furn > .ttf-furn-no { font-size: max(12px, 4.333cqi); }
   .ttf-pc[data-print][data-large] .ttf-furn > .ttf-pc-line { font-size: max(12px, 2.2cqi); }
+  /* The Studio front's plate grows by what its larger sub and fact add, and its foot takes the height its two rows
+     need; the photo gives up that room (never more), so the name keeps its place and nothing reaches the card's edge */
+  .ttf-pc.ttf-front[data-large] .ttf-art { flex: 0 1 118.667cqi; height: auto; min-height: 0; }
+  .ttf-pc.ttf-front[data-large] .ttf-plate { --pc-xf: 0px; --pc-xs: 0px; height: calc(49.667cqi + var(--pc-xf) + var(--pc-xs)); }
+  .ttf-pc.ttf-front[data-large] .ttf-plate:has(> .ttf-fact) { --pc-xf: calc(max(17px, 3.8cqi) - 3.8cqi); }
+  .ttf-pc.ttf-front[data-large] .ttf-plate:has(> .ttf-sub) { --pc-xs: calc(max(12px, 3.2cqi) - 3.2cqi); }
+  .ttf-pc.ttf-front[data-large] .ttf-plate > .ttf-pc-nm { bottom: auto; height: 49.667cqi; }
+  .ttf-pc.ttf-front[data-large] .ttf-sub { bottom: calc(8.19cqi + var(--pc-xf)); }
+  .ttf-pc.ttf-front[data-print][data-large] .ttf-furn { flex: 1 0 auto; padding-bottom: 2cqi; }
 }
 @container ttf (width >= 150px) {
   .ttf-back[data-large] .ttf-card {
@@ -1707,5 +1718,27 @@ a.ttf-credit:focus-visible, a.ttf-bk-credit:focus-visible { outline: 2px solid c
   .ttf-pc.ttf-back[data-large] .ttf-bk-credit, .ttf-pc.ttf-back[data-large] .ttf-pc-cap,
   .ttf-pc.ttf-back[data-large] .ttf-pc-foot > .ttf-furn-cp, .ttf-pc.ttf-back[data-large] .ttf-pc-punch { font-size: max(12px, 2.333cqi); }
   .ttf-pc.ttf-back[data-large] .ttf-pc-locked { min-height: max(18cqi, 64px); }
+  /* The Studio back's head, found line and foot hold their larger words: the head lays its chip, name and sub in a
+     column and grows by what they add (the name keeps its size and its place under the chip; a long chip wraps), the
+     found line wraps the date under its word, and the foot's number, punch and copyright wrap onto rows. The body
+     gives up the room and scrolls, as it does for a long story. */
+  .ttf-pc.ttf-back[data-large] .ttf-pc-head { height: auto; display: flex; flex-direction: column; }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-head > .ttf-chip {
+    position: relative; top: auto; left: auto; flex: none; align-self: flex-start; align-items: flex-start;
+    margin: 4.167cqi 4cqi 0; max-width: calc(100% - 8cqi); line-height: 1.15; letter-spacing: .1em; white-space: normal;
+  }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-head > .ttf-chip::before { margin-top: calc((1.15em - 2.667cqi) / 2); }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-head:has(> .ttf-bk-act) > .ttf-chip { max-width: calc(100% - 25cqi); }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-head > .ttf-pc-nm { position: relative; inset: auto; flex: none; height: 39.333cqi; margin-top: -6.967cqi; }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-head > .ttf-bk-sub { position: relative; left: auto; right: auto; bottom: auto; flex: none; margin: -5.273cqi 4cqi 2.207cqi; }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-find { flex-wrap: wrap; row-gap: 1.667cqi; }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-foot {
+    display: flex !important; flex-wrap: wrap; align-items: center; align-content: flex-start;
+    column-gap: 3.333cqi; row-gap: 2cqi; height: auto; min-height: 19.667cqi; padding-bottom: 3.4cqi;
+  }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-foot > .ttf-pc-punch {
+    order: 2; min-width: 0; max-width: 100%; margin: 0 -.333cqi 0 auto; letter-spacing: .08em; white-space: normal; text-align: right;
+  }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-foot > .ttf-furn-cp { order: 3; flex: 1 0 100%; min-width: 0; }
 }
 </style>
