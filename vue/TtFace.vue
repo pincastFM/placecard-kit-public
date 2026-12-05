@@ -55,19 +55,19 @@
           <span v-if="cap" class="ttf-art-foot"><span class="ttf-caption">{{ cap }}</span><component :is="crTag" v-if="pc.credit && L.photo" class="ttf-credit" v-bind="crLink">{{ pc.credit }}</component></span>
           <a v-else-if="crHref && pc.credit && L.photo" class="ttf-credit" :href="crHref" target="_blank" rel="noopener">{{ pc.credit }}</a>
           <span v-else-if="pc.credit && L.photo" class="ttf-credit">{{ pc.credit }}</span>
-          <svg v-if="t.held && (pc.find !== '' || pc.date)" class="ttf-pc-stamp" viewBox="0 0 88 66" role="img" :aria-label="pc.stampLabel">
+          <svg v-if="t.held && (pc.box || pc.date)" class="ttf-pc-stamp" viewBox="0 0 88 66" role="img" :aria-label="pc.stampLabel">
             <rect width="88" height="66" :fill="PC.stock" />
             <g fill="none" :stroke="PC.strike">
               <rect x="2.2" y="2.2" width="83.6" height="61.6" stroke-width="1.6" />
               <rect x="4.6" y="4.6" width="78.8" height="56.8" stroke-width=".7" />
-              <path :d="pc.find !== '' ? 'M4.6 15.5H83.4M27 15.5V40M4.6 40H83.4' : 'M4.6 15.5H83.4'" stroke-width=".7" />
+              <path :d="pc.box ? 'M4.6 15.5H83.4M27 15.5V40M4.6 40H83.4' : 'M4.6 15.5H83.4'" stroke-width=".7" />
               <path v-if="pc.place" d="M20 61H80" stroke-width=".5" stroke-dasharray="1 1.2" />
             </g>
             <g :fill="PC.strike">
               <text class="ttf-pc-j" x="44" y="12.2" font-size="5.2" font-weight="700" letter-spacing=".62" text-anchor="middle">{{ pc.stampHead }}</text>
-              <text v-if="pc.find !== ''" class="ttf-pc-b" x="15.8" y="33" font-size="12" font-weight="800" text-anchor="middle">{{ pc.noWord }}</text>
-              <text v-if="pc.find !== ''" class="ttf-pc-b" x="30" y="36.6" font-size="22" font-weight="900">{{ pc.find }}</text>
-              <text v-if="pc.find !== ''" class="ttf-pc-b" x="8" y="50.6" font-size="9.6" font-weight="800">{{ pc.date }}</text>
+              <text v-if="pc.box" class="ttf-pc-b" x="15.8" y="33" font-size="12" font-weight="800" text-anchor="middle">{{ pc.noWord }}</text>
+              <text v-if="pc.box" class="ttf-pc-b" x="30" y="36.6" font-size="22" font-weight="900">{{ pc.find }}</text>
+              <text v-if="pc.box" class="ttf-pc-b" x="8" y="50.6" font-size="9.6" font-weight="800">{{ pc.date }}</text>
               <text v-else class="ttf-pc-b" x="44" y="42" font-size="14" font-weight="800" text-anchor="middle">{{ pc.date }}</text>
               <template v-if="pc.place">
                 <text class="ttf-pc-j" x="8" y="59.4" font-size="5.4" font-weight="600" letter-spacing=".54">{{ pc.per }}</text>
@@ -452,6 +452,10 @@ const pc = computed(() => {
     footCredit: credit ? up([photo, credit.split(',')[0]].filter(Boolean).join(' ')) : '',
     credit: credit ? (photo ? photo + ': ' + credit : credit) : '',
     find,
+    // the stamp's number box: a find, or a number word other than the kit's "No." (GTFO's 'Gift', a tile with no
+    // find), drawn as 1.6.6 drew it. With no find, only "No." (the default, or as TtTable passes its words) stamps the
+    // date alone
+    box: find !== '' || (word('no', 'No.') !== 'No.' && c.find !== false),
     unnumbered: c.find === false,
     date: ttStampDateLong(c.collected, c.tz),
     place: up(c.place),
