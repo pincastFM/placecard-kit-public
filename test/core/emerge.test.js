@@ -1,5 +1,5 @@
 /**
- * The emergence's pure part (for 1.6.x): the card's box over the map at phone and laptop sizes, always 8:15, the point
+ * The emergence's pure part (for 1.6.4): the card's box over the map at phone and laptop sizes, always 8:15, the point
  * the stop goes to, the disc, the frames, the grow, the lengths and the exports.
  */
 import { describe, expect, it } from 'vitest'

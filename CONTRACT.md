@@ -271,7 +271,7 @@ What each version added:
   - `checkArrival`, `observeArrival`, `holdArrival`, `arrivalStep` and `pcCollectCheck` never read `land`: every verdict and both arrival goldens are 1.6.2's byte for byte.
   - `arrivalRuleErrors` accepts and checks `land`, `false` included. A 1.6.2 validator reports `land` as not a rule key, so an app that validates other apps' rules moves to 1.6.3 before any app writes `land`.
   - The `arrival` subpath only. No record, class, label, emit or face changes.
-- **1.6.x:** the emergence, the card rising from the map (section 3, "Emergence: the card rises from the map"). New parts only, so a host that uses none of them renders what it rendered before.
+- **1.6.4:** the emergence, the card rising from the map (section 3, "Emergence: the card rises from the map"). New parts only, so a host that uses none of them renders what it rendered before. It adds parts, which is a minor's kind of change, and takes a patch number because 1.7.0 is already taken. On npm it carries the tag `kit-1-6`, and `latest` stays on the newest release.
   - `core`: `ttCardRect`, `ttEmergeOrigin`, `ttEmergeRadius`, `ttDiscFrom`, `ttEmergeFrames`, `ttGrowFrom`, `ttEmergeDelay`, `TT_EMERGE_MS`, `TT_EMERGE_EASE`, `TT_EMERGE_DISC` and `TT_EMERGE_WIDE`, with types.
   - `nav`: `arriveCamera` and `ARRIVE_MS`, with types.
   - `vue`: `TtEmerge`, with the classes `tt-em`, `tt-em-box`, `tt-em-card` and `tt-em-dot` and the emits `landed` and `left`. `TtPack` and `TtCard` are unchanged.

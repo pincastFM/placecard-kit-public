@@ -69,7 +69,7 @@ export interface ArriveCamera {
 /** The move's length unset, 1100 ms */
 export const ARRIVE_MS: number
 
-/** Glides the stop to `at` (the map container's px) and holds the camera while it does (for 1.6.x) */
+/** Glides the stop to `at` (the map container's px) and holds the camera while it does (for 1.6.4) */
 export function arriveCamera(map: any, lngLat: LngLatPair, at: { x: number; y: number }, opts?: ArriveCameraOptions): ArriveCamera
 
 export const CONTRACT_VERSION: string

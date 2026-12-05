@@ -1,5 +1,5 @@
 /**
- * arriveCamera: the move that frames a stop as its card comes up (for 1.6.x).
+ * arriveCamera: the move that frames a stop as its card comes up (for 1.6.4).
  *
  * The camera glides the stop to one point of the map (the strip of map the card leaves open, core's ttCardRect gives
  * it as dotX and dotY), and holds the camera while it does: every other camera call on the map is a no-op until the
