@@ -10,6 +10,7 @@
     :data-print="pr ? '' : undefined"
     :data-mark="t.tmark ? '' : undefined"
     :data-ac="wl ? '' : undefined"
+    :data-large="largeText ? '' : undefined"
     :style="vars"
   >
     <span class="ttf-card">
@@ -21,12 +22,15 @@
       </span>
       <span v-else-if="!isBack && L.base === 'treehopper'" class="ttf-face">
         <span class="ttf-art">
-          <img v-if="L.photo" class="ttf-img" :src="card.img" :alt="L.name" loading="lazy" decoding="async" draggable="false" @error="noimg = true">
+          <img v-if="L.photo && art" class="ttf-img" v-bind="art" :alt="L.name" decoding="async" draggable="false" @error="noimg = true">
+          <img v-else-if="L.photo" class="ttf-img" :src="card.img" :alt="L.name" loading="lazy" decoding="async" draggable="false" @error="noimg = true">
           <span v-if="t.sub && (!L.photo || noimg)" class="ttf-latin">{{ t.sub }}</span>
           <span class="ttf-chip">{{ L.short }} · {{ t.thType }}</span>
           <span v-if="t.rarity" class="ttf-rar">{{ t.rarity }}</span>
           <span class="ttf-mark" aria-hidden="true"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="t.tmark ? TT_ICON['tree-mark'] : TT_ICON.tree" /></span>
-          <span v-if="t.credit && L.photo" class="ttf-credit"><b v-for="m in (t.creditMark ? [t.creditMark] : [])" :key="m">{{ m }}</b>{{ t.creditMark ? ' ' + t.credit : t.credit }}</span>
+          <span v-if="cap" class="ttf-art-foot"><span class="ttf-caption">{{ cap }}</span><component :is="crTag" v-if="t.credit && L.photo" class="ttf-credit" v-bind="crLink"><b v-for="m in (t.creditMark ? [t.creditMark] : [])" :key="m">{{ m }}</b>{{ t.creditMark ? ' ' + t.credit : t.credit }}</component></span>
+          <a v-else-if="crHref && t.credit && L.photo" class="ttf-credit" :href="crHref" target="_blank" rel="noopener"><b v-for="m in (t.creditMark ? [t.creditMark] : [])" :key="m">{{ m }}</b>{{ t.creditMark ? ' ' + t.credit : t.credit }}</a>
+          <span v-else-if="t.credit && L.photo" class="ttf-credit"><b v-for="m in (t.creditMark ? [t.creditMark] : [])" :key="m">{{ m }}</b>{{ t.creditMark ? ' ' + t.credit : t.credit }}</span>
           <span v-if="t.stamp" class="ttf-stamp" :data-no="t.stamp.n" :data-spot="t.stamp.spot ? '' : undefined"><b v-for="s in (t.stamp.no || t.stamp.spot ? [t.stamp.no || t.stamp.spot] : [])" :key="s" class="ttf-stamp-n">{{ s }}</b><small v-if="t.stamp.date" class="ttf-stamp-d">{{ t.stamp.date }}</small></span>
           <slot name="art" />
         </span>
@@ -45,9 +49,12 @@
       <!-- Front, Studio (K1, 1.4.0): Placecard's board card (v2/kit/parts/k_card.py card_front), in board units -->
       <span v-else-if="!isBack && L.base === 'studio'" class="ttf-face">
         <span class="ttf-art">
-          <img v-if="L.photo" class="ttf-img" :src="card.img" :alt="L.name" loading="lazy" decoding="async" draggable="false" @error="noimg = true">
+          <img v-if="L.photo && art" class="ttf-img" v-bind="art" :alt="L.name" decoding="async" draggable="false" @error="noimg = true">
+          <img v-else-if="L.photo" class="ttf-img" :src="card.img" :alt="L.name" loading="lazy" decoding="async" draggable="false" @error="noimg = true">
           <span class="ttf-chip">{{ pc.chip }}</span>
-          <span v-if="pc.credit && L.photo" class="ttf-credit">{{ pc.credit }}</span>
+          <span v-if="cap" class="ttf-art-foot"><span class="ttf-caption">{{ cap }}</span><component :is="crTag" v-if="pc.credit && L.photo" class="ttf-credit" v-bind="crLink">{{ pc.credit }}</component></span>
+          <a v-else-if="crHref && pc.credit && L.photo" class="ttf-credit" :href="crHref" target="_blank" rel="noopener">{{ pc.credit }}</a>
+          <span v-else-if="pc.credit && L.photo" class="ttf-credit">{{ pc.credit }}</span>
           <svg v-if="t.held" class="ttf-pc-stamp" viewBox="0 0 88 66" role="img" :aria-label="pc.stampLabel">
             <rect width="88" height="66" :fill="PC.stock" />
             <g fill="none" :stroke="PC.strike">
@@ -114,10 +121,13 @@
       <!-- Front, C20 stop or destination with a photograph (LLStopCard.vue front) -->
       <span v-else-if="!isBack" class="ttf-face">
         <span class="ttf-art">
-          <img class="ttf-img" :src="card.img" :alt="L.name" loading="lazy" decoding="async" draggable="false" @error="noimg = true">
+          <img v-if="art" class="ttf-img" v-bind="art" :alt="L.name" decoding="async" draggable="false" @error="noimg = true">
+          <img v-else class="ttf-img" :src="card.img" :alt="L.name" loading="lazy" decoding="async" draggable="false" @error="noimg = true">
           <span class="ttf-chip">{{ L.short }}<template v-if="t.no"> · <span class="ttf-no">{{ t.no }}</span></template></span>
           <span class="ttf-mark" aria-hidden="true"><template v-if="t.no">{{ t.mark }}</template><svg v-else class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON['map-pin']" /></span>
-          <span v-if="t.credit" class="ttf-credit">Photo · {{ t.credit }}</span>
+          <span v-if="cap" class="ttf-art-foot"><span class="ttf-caption">{{ cap }}</span><component :is="crTag" v-if="t.credit" class="ttf-credit" v-bind="crLink">Photo · {{ t.credit }}</component></span>
+          <a v-else-if="crHref && t.credit" class="ttf-credit" :href="crHref" target="_blank" rel="noopener">Photo · {{ t.credit }}</a>
+          <span v-else-if="t.credit" class="ttf-credit">Photo · {{ t.credit }}</span>
           <slot name="art" />
         </span>
         <span class="ttf-plate">
@@ -150,7 +160,8 @@
             <span v-for="(w, i) in pc.bars" :key="i" class="ttf-pc-bar" :style="{ '--pc-w': pc.cqi(w) }" />
             <span class="ttf-pc-lock"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span class="ttf-pc-k">{{ pc.lockWord }}</span><span v-if="pc.dist" class="ttf-pc-away"><b>{{ pc.dist }}</b> {{ pc.awayWord }}</span></span>
           </span>
-          <span v-if="pc.credit" class="ttf-bk-credit">{{ pc.credit }}</span>
+          <a v-if="crHref && pc.credit" class="ttf-bk-credit" :href="crHref" target="_blank" rel="noopener">{{ pc.credit }}</a>
+          <span v-else-if="pc.credit" class="ttf-bk-credit">{{ pc.credit }}</span>
           <span v-if="pc.inset || $slots.inset" class="ttf-pc-inset">
             <span class="ttf-pc-map"><slot name="inset" :card="card"><img v-if="pc.inset && pc.inset.img" class="ttf-img" :src="pc.inset.img" alt="" loading="lazy" decoding="async" draggable="false"></slot></span>
             <span v-if="pc.inset && pc.inset.caption" class="ttf-pc-cap">{{ pc.inset.caption }}</span>
@@ -186,7 +197,8 @@
           </template>
           <span v-if="t.gotLine && t.held" class="ttf-bk-got"><span class="ttf-dot" aria-hidden="true" /><span class="ttf-inl">{{ t.got }}</span></span>
           <span v-else-if="t.gotLine" class="ttf-bk-got is-not"><span class="ttf-dot" aria-hidden="true" /><span class="ttf-inl">Not collected</span></span>
-          <span v-if="t.credit" class="ttf-bk-credit"><b v-for="w in (t.photoWord ? [t.photoWord] : [])" :key="w">{{ w }}</b>{{ t.photoWord ? ' · ' + t.credit : t.credit }}</span>
+          <a v-if="crHref && t.credit" class="ttf-bk-credit" :href="crHref" target="_blank" rel="noopener"><b v-for="w in (t.photoWord ? [t.photoWord] : [])" :key="w">{{ w }}</b>{{ t.photoWord ? ' · ' + t.credit : t.credit }}</a>
+          <span v-else-if="t.credit" class="ttf-bk-credit"><b v-for="w in (t.photoWord ? [t.photoWord] : [])" :key="w">{{ w }}</b>{{ t.photoWord ? ' · ' + t.credit : t.credit }}</span>
           <slot name="more" :card="card" />
         </span>
         <span v-for="x in ($slots.foot ? [1] : [])" :key="x" class="ttf-bk-foot"><slot name="foot" :card="card" /></span>
@@ -264,8 +276,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, useSlots, watch } from 'vue'
 import {
   TT_FACE_FONTS, TT_ICON, TT_KEYSTONE, TT_PC_FONTS, TT_TH_FONTS, ttClean, ttCollector, ttFaceClass, ttFaceCredit, ttFmtDate,
-  ttLockBars, ttLockValue, ttLook, ttFaceBase, ttFaceComponent, ttFaceOf, ttFurniture, ttNumberLabel, ttPad2, ttPips, ttPrintOn,
-  ttStamp, ttStampDateLong, ttStatIcon, ttStudioName,
+  ttLockBars, ttLockValue, ttLook, ttFaceBase, ttFaceComponent, ttFaceOf, ttFurniture, ttImgFocus, ttNumberLabel, ttPad2, ttPips,
+  ttPrintOn, ttStamp, ttStampDateLong, ttStatIcon, ttStudioName,
 } from '../core/face.js'
 import { ttHead } from './host.js'
 
@@ -281,6 +293,13 @@ const props = defineProps({
   // 1.6.0: the Studio foot's app name is a link to the app's site. TtStage turns it on for the open card; on the
   // table the cell's own button covers the face, so the name stays text there
   appLink: { type: Boolean, default: false },
+  // 1.6.x, each opt-in: the photo at its box's size (a host's function of the card and { w, h, dpr }, returning a
+  // URL); the photo first (fetchpriority high, loading eager); the credit a link (card.creditHref; TtCard passes it,
+  // and appLink does the same); every small size raised (largeText)
+  imgFor: { type: Function, default: null },
+  imgHero: { type: Boolean, default: false },
+  creditLink: { type: Boolean, default: false },
+  largeText: { type: Boolean, default: false },
 })
 
 // 1.6.0: the app's site as the foot prints it (no scheme, no closing slash), and as a link (http or https only; a
@@ -489,6 +508,83 @@ onMounted(() => { if (fadeOn.value) observeFade() })
 onUpdated(() => { if (fadeOn.value || fro) observeFade() })
 watch(fadeOn, () => nextTick(observeFade))
 onBeforeUnmount(() => { if (fro) { fro.disconnect(); fro = null } })
+
+// 1.6.x, the front's photo. Unset (no card.imgFocus, imgFor or imgHero) `art` is null and the template draws the img
+// as before. Set, `art` holds its attributes: src, loading (lazy, or eager with imgHero), fetchpriority (high with
+// imgHero) and the focus point as its object-position. With imgFor the face measures its art box from layout once it
+// is laid out (a ResizeObserver), never while its card turns (a lifted or dragged TtCard or TtStage card), and asks
+// again only when the box grows. Until the first measure (a server's render too) the img has no src, so neither the
+// original nor a guess is fetched before the sized photo; with no ResizeObserver and no size, the photo as given.
+const focus = computed(() => ttImgFocus(props.card && props.card.imgFocus))
+const fitOn = computed(() => !!props.imgFor && !isBack.value && !own.value && L.value.photo)
+const box = ref(null) // the art box's largest size, CSS px
+const asGiven = ref(false)
+const dpr = () => (typeof window !== 'undefined' && window.devicePixelRatio) || 1
+const artSrc = computed(() => {
+  const c = props.card
+  if (!props.imgFor) return c.img
+  if (!box.value) return asGiven.value ? c.img : undefined
+  let u = null
+  try { u = props.imgFor(c, { w: box.value.w, h: box.value.h, dpr: dpr() }) } catch { u = null }
+  return u || c.img
+})
+const art = computed(() => {
+  if (!focus.value && !props.imgFor && !props.imgHero) return null
+  const a = {}
+  const src = artSrc.value
+  if (src != null && src !== '') a.src = src
+  a.loading = props.imgHero ? 'eager' : 'lazy'
+  if (props.imgHero) a.fetchpriority = 'high'
+  if (focus.value) a.style = { objectPosition: focus.value }
+  return a
+})
+let aro = null
+let aroEl = null
+let aroTimer = null
+const artEl = () => (root.value ? root.value.querySelector('.ttf-art') : null)
+function measureArt() {
+  if (aroTimer) { clearTimeout(aroTimer); aroTimer = null }
+  const el = artEl()
+  if (!fitOn.value || !el) return
+  // while the card turns its box is mid-flip: once more a moment later
+  if (el.closest('.is-lifted, .is-drag')) { aroTimer = setTimeout(measureArt, 120); return }
+  const w = Math.ceil(el.clientWidth || 0)
+  const h = Math.ceil(el.clientHeight || 0)
+  if (!w || !h) return
+  const b = box.value
+  if (b && w <= b.w + 1 && h <= b.h + 1) return
+  box.value = { w: Math.max(b ? b.w : 0, w), h: Math.max(b ? b.h : 0, h) }
+}
+function unobserveArt() {
+  if (aro) aro.disconnect()
+  aro = null
+  aroEl = null
+  if (aroTimer) { clearTimeout(aroTimer); aroTimer = null }
+}
+function observeArt() {
+  const el = artEl()
+  if (fitOn.value && el && el === aroEl) return
+  unobserveArt()
+  if (!fitOn.value || !el) return
+  aroEl = el
+  if (typeof ResizeObserver !== 'undefined') {
+    aro = new ResizeObserver(() => measureArt())
+    aro.observe(el)
+  }
+  measureArt()
+  if (!aro && !box.value) asGiven.value = true
+}
+onMounted(() => { if (fitOn.value) observeArt() })
+onUpdated(() => { if (fitOn.value || aro) observeArt() })
+watch(fitOn, () => nextTick(observeArt))
+onBeforeUnmount(unobserveArt)
+
+// 1.6.x: card.caption, on a photo front's foot; card.creditHref, the credit as a link (http or https, siteHref) where
+// the face is open (creditLink, or appLink). Unset, the credit's markup is as before.
+const cap = computed(() => (L.value.photo && !own.value ? ttClean(props.card.caption) : ''))
+const crHref = computed(() => (props.creditLink || props.appLink ? siteHref(props.card.creditHref) : null))
+const crTag = computed(() => (crHref.value ? 'a' : 'span'))
+const crLink = computed(() => (crHref.value ? { href: crHref.value, target: '_blank', rel: 'noopener' } : {}))
 
 // One foil sweep (top rarity only; the CSS shows nothing on other cards). Runs again on each call.
 async function sweep() {
@@ -1517,4 +1613,99 @@ defineExpose({ sweep, el: root })
 }
 .ttf-pc-punch::after { content: ''; flex: none; width: 4.667cqi; height: 4.667cqi; border-radius: 50%; border: .4cqi dashed var(--ink); background: var(--sf); }
 .ttf-pc-punch[data-on]::after { border-style: solid; background: var(--ink); }
+
+/* ═══ 1.6.x: the card's dynamics, each opt-in ═════════════════════════════════════════════════════════════════════
+   Every rule below needs markup a host's option adds (an img with imgFor that has no src yet, the caption's foot, a
+   credit link, data-large on the root), so a face that sets none draws as before. */
+/* imgFor: until the art box is measured the photo has no src, and shows nothing (no alt text over the art) */
+.ttf-art > img.ttf-img:not([src]) { visibility: hidden; }
+
+/* card.caption: a chip on the photo's foot, above the credit, beside the stamp; two lines at most and never wider
+   than the room left of the stamp, so it stays inside a fixed art block at any zoom. Gone on a tile (under 150) and
+   when the photo fails. The credit sits in the same foot, in its own place. */
+.ttf-art-foot {
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0;
+  display: flex !important; flex-direction: column; align-items: flex-start; pointer-events: none;
+}
+.ttf-art-foot > * { pointer-events: auto; }
+.ttf-art-foot > .ttf-credit { position: relative; left: auto; right: auto; bottom: auto; }
+.ttf-caption {
+  flex: none; max-width: 100%; overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.ttf-noimg .ttf-caption { display: none !important; }
+.ttf-c20 .ttf-art-foot { left: 2.7cqi; right: 2.7cqi; bottom: 2.7cqi; gap: 1.6cqi; }
+.ttf-c20 .ttf-caption {
+  max-width: 86%; padding: .3em .7em; border-radius: 1.07cqi;
+  font: 600 var(--f-credit)/1.3 var(--ft); background: rgba(255, 246, 232, .92); color: var(--ink);
+}
+.ttf-th.ttf-front .ttf-art-foot { gap: calc(3px + 1.6cqi); }
+.ttf-th.ttf-front .ttf-art-foot > .ttf-credit { align-self: stretch; }
+.ttf-th.ttf-front .ttf-caption {
+  margin-left: calc(3px + 2.4cqi); max-width: calc(100% - 52px - 18.8cqi); padding: .3em .55em; border-radius: 2px;
+  font: 500 calc(7.6px + 1cqi)/1.25 var(--ft); font-stretch: 85%;
+  background: var(--tf-paper); color: var(--tf-ink); box-shadow: inset 0 0 0 1px var(--tf-ink);
+}
+.ttf-th.ttf-front .ttf-caption:last-child { margin-bottom: calc(3px + 2.4cqi); }
+.ttf-pc.ttf-front .ttf-art-foot { gap: 2.667cqi; }
+.ttf-pc.ttf-front .ttf-art-foot > .ttf-credit { align-self: stretch; }
+.ttf-pc.ttf-front .ttf-caption {
+  margin-left: 2.667cqi; max-width: calc(100% - 37.333cqi); padding: 1cqi 2cqi;
+  font: 500 3cqi/1.3 var(--pc-jo); letter-spacing: .02em; background: var(--ink); color: var(--sf);
+}
+.ttf-pc.ttf-front .ttf-caption:last-child { margin-bottom: 2.667cqi; }
+@container ttf (width < 240px) {
+  .ttf-pc.ttf-front .ttf-caption { margin-bottom: 3cqi; max-width: calc(100% - 44.667cqi); font-size: 4.167cqi; }
+}
+@container ttf (width < 150px) {
+  .ttf-caption { display: none !important; }
+}
+
+/* card.creditHref: the credit, on the art and on the back, is a link (http or https, a new tab) */
+a.ttf-credit, a.ttf-bk-credit { color: inherit; text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .2em; }
+a.ttf-bk-credit { display: block; }
+a.ttf-credit:focus-visible, a.ttf-bk-credit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* largeText (data-large on the root), as a walk app's Larger text switch: the small type reads larger, a size under
+   12 px at 12 and one of 12 to 14 px at 17 (a phone's body size). The kit's sizes follow the card's width, so each
+   rule takes its part's floor: labels, chips, keys and credits 12 px at least; reading text, facts and values 17 px
+   at least. Names, a stamp's figures and the host's controls keep their sizes. The back from 150 px wide; the front
+   from 240 px (the open card; a tile's fixed plate keeps its sizes). */
+@container ttf (width >= 240px) {
+  .ttf-front[data-large] .ttf-card {
+    --f-cap: max(12px, calc(5px + 1.34cqi)); --f-credit: max(12px, calc(4.5px + 1.47cqi));
+    --f-fact: max(17px, calc(6px + 1.85cqi)); --f-sub: max(17px, calc(5px + 2.27cqi));
+  }
+  .ttf[data-print][data-large] .ttf-furn { font-size: max(12px, calc(3.5px + 1.5cqi)); line-height: 1.25; }
+  .ttf-th.ttf-front[data-large] .ttf-card { --tf-band: 16px; --tf-rar: max(12px, calc(7.8px + 1.07cqi)); }
+  .ttf-th.ttf-front[data-large] .ttf-credit, .ttf-th.ttf-front[data-large] .ttf-retired { font-size: 12px; }
+  .ttf-th.ttf-front[data-large] .ttf-fact { font-size: max(12px, calc(4px + 2cqi)); }
+  .ttf-th.ttf-front[data-large] .ttf-sub { font-size: max(12px, calc(4px + 2.67cqi)); }
+  .ttf-th.ttf-front[data-large] .ttf-caption { font-size: max(12px, calc(7.6px + 1cqi)); }
+  .ttf-pc.ttf-front[data-large] .ttf-chip { font-size: max(12px, 2.8cqi); }
+  .ttf-pc.ttf-front[data-large] .ttf-credit { height: max(5cqi, 16px); font-size: max(12px, 2.333cqi); line-height: max(5cqi, 16px); }
+  .ttf-pc.ttf-front[data-large] .ttf-sub { font-size: max(12px, 3.2cqi); }
+  .ttf-pc.ttf-front[data-large] .ttf-fact { font-size: max(17px, 3.8cqi); }
+  .ttf-pc.ttf-front[data-large] .ttf-caption { font-size: max(12px, 3cqi); }
+  .ttf-pc[data-print][data-large] .ttf-furn { font-size: max(12px, 2.333cqi); }
+  .ttf-pc[data-print][data-large] .ttf-furn > .ttf-furn-no { font-size: max(12px, 4.333cqi); }
+  .ttf-pc[data-print][data-large] .ttf-furn > .ttf-pc-line { font-size: max(12px, 2.2cqi); }
+}
+@container ttf (width >= 150px) {
+  .ttf-back[data-large] .ttf-card {
+    --fb-cap: max(12px, calc(4px + 1.4cqi)); --fb-small: max(12px, calc(4px + 1.8cqi)); --fb-key: max(12px, calc(3.5px + 1.4cqi));
+    --fb-text: max(17px, calc(5px + 2.3cqi)); --fb-val: max(17px, calc(5px + 2.3cqi)); --fb-story: max(17px, calc(5.5px + 2.67cqi));
+  }
+  .ttf-th.ttf-back[data-large] .ttf-card { --fb-cap: 12px; --fb-key: 12px; --fb-val: 17px; --fb-story: 17px; }
+  .ttf-back[data-large] .ttf-bk-credit { font-size: max(12px, calc(4px + 1.55cqi)); }
+  .ttf-pc.ttf-back[data-large] .ttf-chip, .ttf-pc.ttf-back[data-large] .ttf-bk-sub { font-size: max(12px, 3.067cqi); }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-k, .ttf-pc.ttf-back[data-large] .ttf-pc-app, .ttf-pc.ttf-back[data-large] .ttf-cell-k { font-size: max(12px, 2.667cqi); }
+  .ttf-pc.ttf-back[data-large] .ttf-cell-v { font-size: max(17px, 4.667cqi); }
+  .ttf-pc.ttf-back[data-large] .ttf-bk-text { font-size: max(17px, 3.6cqi); line-height: 1.35; }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-away { font-size: max(12px, 2.533cqi); }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-away b { font-size: max(12px, 4.333cqi); }
+  .ttf-pc.ttf-back[data-large] .ttf-bk-credit, .ttf-pc.ttf-back[data-large] .ttf-pc-cap,
+  .ttf-pc.ttf-back[data-large] .ttf-pc-foot > .ttf-furn-cp, .ttf-pc.ttf-back[data-large] .ttf-pc-punch { font-size: max(12px, 2.333cqi); }
+  .ttf-pc.ttf-back[data-large] .ttf-pc-locked { min-height: max(18cqi, 64px); }
+}
 </style>
