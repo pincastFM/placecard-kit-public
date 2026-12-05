@@ -301,3 +301,11 @@ What each version added:
   - `TtCard` props `stampIn`, `keyFocus`, `imgFor`, `imgHero` and `largeText`; `readBack` also takes `'all'`; the emit `turnstart`; exposed `stamp()` and `turning()`.
   - `vue`: `useTtStory` and `TT_STORY_MS`, with types. Core stays pure: the audio lives in `vue`.
   - The main line carries the same as 1.18.0.
+- **1.6.7:** fixes to the Studio face, and one optional card field. Every face renders 1.6.6's markup byte for byte except the stamp of a held Studio card with no find number under the kit's own "No." and a card that sets `find: false`. On npm it carries the tag `kit-1-6`, and `latest` stays on the newest release.
+  - The Studio back's copyright line clips only at its sides. Its letters' tops and tails no longer cut off at widths from 150 to 274 px, and a long copyright still ends in an ellipsis. CSS only.
+  - A held Studio card with no `find` stamps its first-find date alone, centered where the number goes, with no "No." and no number box. With neither a `find` nor a date it gets no stamp, as `ttStamp`.
+  - A face whose `labels.no` is a word other than the kit's "No." keeps 1.6.6's stamp on a card with no `find`: its word in the number slot over an empty box (GTFO's gift card reads "Gift"). Only `find: false` gives such a card the date-alone stamp.
+  - Card field `find: false` (section 2): a card that is never numbered. Its empty spot prints no "No." and no rule for one, and held, it stamps its date alone (1.6.6 read `false` as the number 0). `find` is typed on `TtCoreCard`.
+  - The `registry` subpath's `tz`: what a host does when it learns its zone only after the first draw (section 3). Docs only.
+  - No record, class, label or emit changes.
+  - The main line carries the same as 1.19.0.
