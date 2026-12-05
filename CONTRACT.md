@@ -68,6 +68,7 @@ It returns:
 - `held: false` is a missing card. The table counts it under the Missing chip once the person holds another card from its set.
 - The card fields the kit reads are typed in `core/core.d.ts` (`TtCoreCard`). The Studio face also reads `find`, `place` and `inset`.
 - A card's dates print the date part as given. A card that sets `tz`, an IANA time zone (`'America/New_York'`), prints a time with `Z` or an offset on its day in that zone: a card collected at 8:56 PM in New York, stored as `2026-12-05T01:56:00Z`, prints 4 Dec. A bare day (`2026-12-04`) and a time with neither never move, and a zone the runtime doesn't know leaves the date as given (`ttDayIn`, `ttTzOk`). Without `tz`, every date prints as it did before 1.6.5.
+- Three photo fields, each off until a card sets it (1.6.x): `imgFocus` is the photo's focus point, percents or keywords only (`'50% 30%'`, `'center top'`; `ttImgFocus`), drawn as its `object-position`; `caption` is a chip on a photo front's foot, above the credit, two lines at most, gone on a tile; `creditHref` (http or https; a bare host takes https) makes the credit a link, on the art and on the back, on a face `TtCard` or `TtStage` draws. A table's tiles keep the credit as text.
 - An app's mark is its `color` in `apps`. The Studio face always prints the app's `name` and `site` on its foot, the site without `https://`. On an open card the name links to the site, in a new tab.
 
 ### Host hooks
@@ -85,7 +86,7 @@ With no host, there are no head entries, the distance unit is `mi` for the page,
 | Subpath | Holds |
 |---|---|
 | `core` | Framework-free ESM: the table's logic, piles, filters, the hand, face logic, map marks, the config and collection checks, the token and class lists, safe storage, the pack's look, the emergence's box and frames. Runs in Node. |
-| `vue` | `createTabletop`, `Tabletop`, `TtTable`, `TtFace`, `TtCard`, `TtStage`, `TtRail`, `TtRuler`, `TtSearch`, `TtDay`, `TtPath`, `TtPack`, `TtEmerge`, the moderation parts (`TtReport`, `TtModChip`, `TtModHide`, `TtModSwitches`, `TtModQueue`), `useTtTable`, `useTtHand` and the host hooks. Vue `>=3.3.4 <4` is the one peer; the `.vue` files ship as source. `vue/*.vue` and `vue/*.js` import one file at a time. |
+| `vue` | `createTabletop`, `Tabletop`, `TtTable`, `TtFace`, `TtCard`, `TtStage`, `TtRail`, `TtRuler`, `TtSearch`, `TtDay`, `TtPath`, `TtPack`, `TtEmerge`, the moderation parts (`TtReport`, `TtModChip`, `TtModHide`, `TtModSwitches`, `TtModQueue`), `useTtTable`, `useTtHand`, `useTtStory` and the host hooks. Vue `>=3.3.4 <4` is the one peer; the `.vue` files ship as source. `vue/*.vue` and `vue/*.js` import one file at a time. |
 | `css/*` | `table.css` (the mechanics tokens and every rule; reads tokens only), `themes/cardroom.css` (the Card room theme), `cardroom.css` (the two joined; `TtTable` loads it), `moderation.css` (the moderation parts, `--tt-mod-*` tokens only). |
 | `planner` | The plan record (version 2), its validator and `upgradeV1()`, the `path` and `day` solvers, `planInput`, `DayRules`, the Directions adapter's interface. Server-safe, no map library. |
 | `contract` | TypeScript types: the config, the collection, the record, theme token names, the moderation shapes. |
@@ -121,6 +122,18 @@ When a player reaches a stop, the card comes up out of the stop's pin over the l
 - **The camera:** `arriveCamera(map, lngLat, { x, y }, { ms, reduced, hold })` in `nav` glides the stop to that point in 1100 ms and holds the camera while it does, so nothing else moves the map. Stop the walking camera (`createNavFollower`'s `stop()`) first. It lets go 150 ms after the move, or with `hold: true` when you call `release()`, and never holds past 1000 ms after the move unless you asked it to.
 - **The card:** `TtEmerge` in `vue` grows whatever is in its slot (a `TtPack` with the card inside, a `TtCard`, or your own) out of a 30 px disc at the stop, after `delay` ms (`ttEmergeDelay()`: the camera's move and an 80 ms pause). The `dot` slot is the pin's face on the disc. Nothing shows before it starts, and it takes taps only while at rest, so the map around it stays live. `leave()` files it back into the pin. `grow(from)` grows it from a smaller card on screen, as when the pack's card becomes the full card. With reduced motion, `animate: false` or no point, it fades in and out in 200 ms.
 - The kit never moves your map on its own and never hides your player's dot: hide it while the card is up, so it doesn't cover the pin the card grows from.
+
+### The card's dynamics (1.6.x)
+
+What a walk app's stop card does around its turn, in the kit, each opt-in. A host that sets none of it renders 1.6.5's markup byte for byte.
+
+- **The photo** (`TtFace` props, which `TtCard` passes on): `imgFor(card, { w, h, dpr })` returns the photo's URL for its box. The face measures its art box from layout once it is laid out, never while its card turns, and asks again only when the box grows. Until then the img has no `src` (a server's render too), so the original is never fetched first. `imgHero` loads the photo first (`fetchpriority="high"`, `loading="eager"`). The card fields are in section 2.
+- **The stamp lands** (`TtCard` `stampIn`): the Studio stamp, the Treehopper stamp, or the chip that carries the card's number lands from scale 1.6 and -6 degrees in 200 ms, at mount; none under reduced motion. `stamp()` runs it when you choose, as when `TtEmerge` lands a card grown unseen.
+- **The back keeps its taps** (`TtCard` `readBack: 'all'`): a tap anywhere on the shown back is the reader's; a swipe, Enter and Space still turn it. `true` keeps 1.2.0's rule (the back's body only).
+- **The turn starts in the gesture** (`TtCard` emits `turnstart`, section 7): inside the person's tap, Enter or Space, or swipe release, before the turn's first frame, so a sound can be primed on iOS. None while `hold` is on, and none for `flip()` or `v-model:side`. `turning()` says whether the card is turning.
+- **The story** (`useTtStory(source, { autoplay, lead, back, buzz, card, preload })` in `vue`): one audio element for a card's story. Hand `turnstart` to it (`@turnstart="story.turnstart"`): its first statement primes the element. With `autoplay` (off unless you pass it) the voice starts 950 ms after the back lands, timed from the tap, and never before the back has landed when you pass the card's ref. A turn to the front pauses the card's story; a page out of view during the count-in holds it, and it starts 700 ms after the page is back; a turn on a failed story asks for the clip again; a 10 ms vibrate marks its end where `navigator.vibrate` exists. A story plays on when you move to the next card, until that card turns to its back or you call `stop()`. `state` is `{ ready, playing, current, duration, played, failed, src }`; `play()`, `pause()`, `toggle()`, `seek(s)`. No element is made on a server or in setup.
+- **Keys** (`TtCard` `keyFocus`): after a turn by Enter or Space, focus moves to the side's first link or button; a back with none focuses its body, which scrolls by keys (arrows 60 px, Space and the Page keys 85% of its height, smooth unless reduced motion).
+- **Larger text** (`largeText` on `TtFace` and `TtCard`): the small type reads larger, labels at 12 px at least and reading text at 17 px at least (a size under 12 px at 12, one of 12 to 14 px at 17). Names, a stamp's figures and your controls keep their sizes. The back from 150 px wide, the front from 240 px. The kit stores nothing: keep the choice yourself.
 
 ### The `registry` subpath
 
@@ -197,7 +210,7 @@ A face draws a card, front and back. `TtFace` draws every face, and `TtTable`, `
 |---|---|
 | `Tabletop`, `TtTable` | `nest` (the open set's parent id, or null), `landed` (the id of the `landing` card, once it has dropped onto its pile) |
 | `TtStage` | `closed` (the closed card's id) |
-| `TtCard` | `update:side` (`'front'` or `'back'`) |
+| `TtCard` | `update:side` (`'front'` or `'back'`), `turnstart` (`{ to }`, 1.6.x: inside the person's gesture that turns it) |
 | `TtRail` | `group`, `chip`, `missing`, `query`, `opening` |
 | `TtSearch` | `query`, `opening` |
 | `TtRuler` | `preview`, `commit` (the card width) |
@@ -282,3 +295,8 @@ What each version added:
   - The `registry` options' `tz`: a held card's `collected` is the collect's day in that zone, in `ttFromAppSet`, `ttFromRegistry` and `ttFromMeCards`. `ttRegOptionsErrors` refuses a zone the runtime doesn't know.
   - With no `tz`, every date, face and collection is 1.6.4's byte for byte. No record, class, label, emit or face changes.
   - The main line carries the same as 1.17.0.
+- **1.6.x:** the card's dynamics (section 3, "The card's dynamics"), each opt-in. A host that sets none of them renders 1.6.5's markup byte for byte, on the server and in the browser.
+  - Card fields `imgFocus`, `caption` and `creditHref` (section 2), with `ttImgFocus` in `core` and types.
+  - `TtFace` props `imgFor`, `imgHero`, `largeText` and `creditLink`; the root's `data-large`; the classes `ttf-art-foot` and `ttf-caption`.
+  - `TtCard` props `stampIn`, `keyFocus`, `imgFor`, `imgHero` and `largeText`; `readBack` also takes `'all'`; the emit `turnstart`; exposed `stamp()` and `turning()`.
+  - `vue`: `useTtStory` and `TT_STORY_MS`, with types. Core stays pure: the audio lives in `vue`.
