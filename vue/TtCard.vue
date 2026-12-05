@@ -8,6 +8,7 @@
       <TtFace
         v-for="s in SIDES" :key="s" :ref="el => setFace(s, el)" :class="faceClass(s)" :inert="s !== cur || undefined" :aria-hidden="s !== cur ? 'true' : undefined"
         :card="card" :side="s" :data="data" :fonts="fonts" :copyright="copy" :labels="labels"
+        :img-for="imgFor" :img-hero="imgHero" :large-text="largeText" credit-link
       >
         <template v-if="$slots.art" #art><slot name="art" :card="card" /></template>
         <template v-if="$slots.more" #more="m"><slot name="more" v-bind="m" /></template>
@@ -41,6 +42,19 @@
  * exposed flip() still turn the card (the host's Collect).
  * Exposed: flip(), quiver(when) (arms it now, as CardShell's: false on the back or under reduced motion), sweep()
  * (the foil's, which also runs once at mount on a foil card), side(), el.
+ * 1.6.x, each opt-in; unset, the card and its faces are 1.6.5's, markup and behavior:
+ *   emit turnstart ({ to: 'front' | 'back' }): sent inside the person's tap, Enter or Space, or swipe release that
+ *   turns the card, before the turn's first frame, so the host can prime a sound in the same gesture (useTtStory).
+ *   None while held, and none for flip() or v-model:side (the host that turns the card is in its own gesture).
+ *   readBack: 'all': a tap anywhere on the shown back is the reader's; a swipe still turns it, as do Enter and Space.
+ *   stampIn: the face's stamp lands at mount (the Studio stamp, the Treehopper stamp, or the chip that carries the
+ *   card's number) from scale 1.6 and -6 degrees to rest in 200 ms; none under reduced motion. Exposed stamp() runs
+ *   it when the host's card lands (a card grown unseen first, as TtEmerge's), returning whether it ran.
+ *   keyFocus: after a turn by Enter or Space, focus moves to the new side's first link or button; a back with none
+ *   focuses its body, which then scrolls by keys (arrows 60 px, Space and Page keys 85% of its height, smooth unless
+ *   reduced motion).
+ *   imgFor, imgHero and largeText reach both faces (TtFace's), and a card's creditHref links its credit.
+ *   Exposed turning(): true while the card turns or follows a swipe.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TtFace from './TtFace.vue'
@@ -59,11 +73,18 @@ const props = defineProps({
   reduced: { type: Function, default: null },
   quiver: { type: [Boolean, Function], default: false },
   print: { type: [Boolean, Object], default: false },
-  // 1.2.0: a tap in the back's body is the reader's; the person's turns held
-  readBack: { type: Boolean, default: false },
+  // 1.2.0: a tap in the back's body is the reader's; the person's turns held. 1.6.x: readBack 'all', a tap anywhere
+  // on the shown back
+  readBack: { type: [Boolean, String], default: false },
   hold: { type: Boolean, default: false },
+  // 1.6.x: the stamp lands at mount; focus follows a turn by keys; the faces' photo and type (TtFace's)
+  stampIn: { type: Boolean, default: false },
+  keyFocus: { type: Boolean, default: false },
+  imgFor: { type: Function, default: null },
+  imgHero: { type: Boolean, default: false },
+  largeText: { type: Boolean, default: false },
 })
-const emit = defineEmits(['update:side'])
+const emit = defineEmits(['update:side', 'turnstart'])
 
 const norm = s => (s === 'back' ? 'back' : 'front')
 const other = s => (s === 'back' ? 'front' : 'back')
@@ -76,6 +97,7 @@ const dragging = ref(false)
 const dragV = ref(null) // the angle under the thumb, null at rest
 let want = cur.value // the side asked for, by the person or by v-model
 let busy = false
+let keyTurn = false // 1.6.x, keyFocus: the turn under way came from Enter or Space
 const faces = {}
 
 const name = computed(() => props.label || (props.card && props.card.title) || '')
@@ -124,14 +146,17 @@ function quiver(when) {
 }
 function sweep() { const f = faces[cur.value]; if (f && f.sweep) f.sweep() }
 
-// ── the turn
-function flip() {
+// ── the turn. by: true for the person's tap or key (1.6.x: turnstart first, inside the gesture); the exposed flip()
+// and a host's call with an event leave it unset. Returns whether it turned.
+function flip(by) {
   touch()
-  if (busy) return
+  if (busy) return false
   const next = other(cur.value)
   want = next
+  if (by === true) emit('turnstart', { to: next })
   emit('update:side', next)
   turn(next)
+  return true
 }
 // from v degrees (the thumb's, 0 at rest) to target at rest, the first half toward dir's edge
 function turn(target, v = 0, dir = 1) {
@@ -176,6 +201,8 @@ async function fade(target) {
 function done() {
   busy = false
   lifted.value = false
+  // 1.6.x, keyFocus: a turn by keys has landed
+  if (keyTurn) { keyTurn = false; nextTick(focusShown) }
   // v-model moved while it turned: follow it
   if (want !== cur.value) nextTick(() => { if (!busy && want !== cur.value) turn(want) })
 }
@@ -196,10 +223,11 @@ function inField(e) {
   const el = e.target && e.target.closest ? e.target.closest(FIELD) : null
   return !!el && !!cardEl.value && cardEl.value.contains(el)
 }
-// 1.2.0: with readBack, a press in the shown back's body (its scroll: the story, a thread) is the reader's
+// 1.2.0: with readBack, a press in the shown back's body (its scroll: the story, a thread) is the reader's. 1.6.x:
+// readBack 'all', a press anywhere on the shown back
 function inBody(e) {
   if (!props.readBack || cur.value !== 'back') return false
-  const el = e.target && e.target.closest ? e.target.closest('.ttf-bk-body') : null
+  const el = e.target && e.target.closest ? e.target.closest(props.readBack === 'all' ? '.ttf-back' : '.ttf-bk-body') : null
   return !!el && !!cardEl.value && cardEl.value.contains(el) && !el.closest('[inert]')
 }
 function onDown(e) {
@@ -245,14 +273,14 @@ function onUp(e) {
     if (p.axis === 'skip') return
     const go = Math.abs(dx) > Math.min(64, p.w * 0.18) || Math.abs(p.a) > 50
     const target = go ? other(p.from) : p.from
-    if (target !== p.from) { want = target; emit('update:side', target) }
+    if (target !== p.from) { want = target; emit('turnstart', { to: target }); emit('update:side', target) }
     if (p.rm) { if (go) turn(target); return }
     turn(target, dragV.value == null ? 0 : dragV.value, Math.sign(p.a) || Math.sign(dx) || 1)
     return
   }
   if (p.axis) return
   if (p.body && inBody(e)) return // a tap that starts and ends in the back's body is the reader's
-  if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && performance.now() - p.t < 600 && !onControl(e)) flip()
+  if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && performance.now() - p.t < 600 && !onControl(e)) flip(true)
 }
 function onCancel() {
   const p = pd
@@ -267,8 +295,61 @@ function onControl(e) {
 }
 function onKey(e) {
   touch()
+  if (props.keyFocus && bodyKey(e)) return
   if (e.target !== e.currentTarget) return
-  if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); if (!props.hold) flip() }
+  if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+    e.preventDefault()
+    if (!props.hold && flip(true) && props.keyFocus) keyTurn = true
+  }
+}
+
+// 1.6.x, keyFocus: after a turn by keys, focus goes to the shown side's first link or button; a back with none
+// focuses its body (made focusable then), and the body scrolls by keys while it has focus
+const CONTROLS = 'a[href], button:not([disabled])'
+function shownFace() { return cardEl.value ? cardEl.value.children[SIDES.indexOf(cur.value)] || null : null }
+function focusOn(el) {
+  try { el.focus({ preventScroll: true }) } catch (_) { return false }
+  return typeof document !== 'undefined' && document.activeElement === el
+}
+function focusShown() {
+  const face = shownFace()
+  if (!face || face.closest('[inert]')) return
+  for (const c of face.querySelectorAll(CONTROLS)) {
+    if (c.closest('[inert], [hidden]')) continue
+    if (focusOn(c)) return
+  }
+  const body = cur.value === 'back' ? face.querySelector('.ttf-bk-body') : null
+  if (body) {
+    if (!body.hasAttribute('tabindex')) body.setAttribute('tabindex', '-1')
+    if (focusOn(body)) return
+  }
+  if (cardEl.value) focusOn(cardEl.value)
+}
+function bodyKey(e) {
+  const b = e.target
+  if (cur.value !== 'back' || !b || !b.classList || !b.classList.contains('ttf-bk-body')) return false
+  if (!cardEl.value || !cardEl.value.contains(b) || b.closest('[inert]')) return false
+  const pg = Math.round(b.clientHeight * 0.85)
+  const dy = { ArrowDown: 60, ArrowUp: -60, PageDown: pg, PageUp: -pg, ' ': e.shiftKey ? -pg : pg, Spacebar: e.shiftKey ? -pg : pg }[e.key]
+  if (dy == null) return false
+  e.preventDefault()
+  const behavior = isReduced() ? 'auto' : 'smooth'
+  if (typeof b.scrollBy === 'function') b.scrollBy({ top: dy, behavior })
+  else b.scrollTop += dy
+  return true
+}
+
+// 1.6.x: the stamp lands (stampIn at mount, or stamp() when the host's card lands), as a walk app's stop card does
+const STAMP_IN = [{ transform: 'scale(1.6) rotate(-6deg)', opacity: 0 }, { transform: 'none', opacity: 1 }]
+function stamp() {
+  if (isReduced() || cur.value !== 'front' || !cardEl.value) return false
+  const face = cardEl.value.children[SIDES.indexOf('front')]
+  if (!face) return false
+  let el = face.querySelector('.ttf-pc-stamp:not([data-spot]), .ttf-stamp:not([data-spot])')
+  if (!el) { const no = face.querySelector('.ttf-chip .ttf-no'); el = no ? no.closest('.ttf-chip') : null }
+  if (!el || typeof el.animate !== 'function') return false
+  el.animate(STAMP_IN, { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' })
+  return true
 }
 function onClickCapture(e) {
   if (!suppress) return
@@ -282,6 +363,7 @@ onMounted(() => {
   if (props.quiver && cur.value === 'front' && !isReduced() && (typeof props.quiver !== 'function' || props.quiver(props.card))) { touched = false; armQuiver() }
   if (props.card && props.card.foil && !isReduced()) sweep()
   if (props.print && root.value) stopPrint = ttPrint({ ...(typeof props.print === 'object' ? props.print : {}), root: root.value, card: '.tt-cd-card' })
+  if (props.stampIn) stamp()
 })
 onBeforeUnmount(() => {
   touch()
@@ -289,7 +371,7 @@ onBeforeUnmount(() => {
   stopPrint = null
 })
 
-defineExpose({ flip, quiver, sweep, side: () => cur.value, el: root })
+defineExpose({ flip, quiver, sweep, side: () => cur.value, el: root, stamp, turning: () => busy || dragging.value })
 </script>
 
 <style>

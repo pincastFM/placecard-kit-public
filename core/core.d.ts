@@ -36,6 +36,13 @@ export interface TtCoreCard {
   mark?: string | null
   credit?: string | null
   creditMark?: string | null
+  /** 1.6.x: the photo's focus point, its object-position: percents or keywords ('50% 30%', 'center top'; core
+   *  ttImgFocus); anything else, or unset, keeps the face's own */
+  imgFocus?: string | null
+  /** 1.6.x: a caption on the photo's foot, above the credit (photo fronts) */
+  caption?: string | null
+  /** 1.6.x: the credit's link (http or https; a bare host takes https), on a face TtCard or TtStage draws */
+  creditHref?: string | null
   /** 1.2.0: a missing Treehopper card's empty spot, the distance the host gives ("0.3 mi") */
   spot?: string | null
   /** 1.2.0: true, a held card with no number stamps its first-find date alone (a tree card); unset, no stamp */

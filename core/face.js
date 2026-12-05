@@ -196,6 +196,27 @@ export const ttPips = (word) => TT_TH_PIPS[ttClean(word).toLowerCase().replace(/
 export const ttCreditText = (s) => ttClean(s).replace(/^photo\s*[:·]\s*/i, '')
 export const ttFaceCredit = (card, data) => (card && card.creditAsGiven === true && ttFaceBase(ttFaceOf(card, data), data) === 'treehopper' ? ttClean(card.credit) : ttCreditText(card && card.credit))
 
+// 1.6.x: a photo's focus point (card.imgFocus) as the art's object-position, or null. One or two parts, each a
+// percent from 0 to 100 or a keyword ('50% 30%', 'center top', 'left'), in an order CSS reads: two keywords one
+// across and one down in either order, a percent first across, a percent second down. Lengths, calc() and anything
+// else give null, so a card's text never reaches a style it did not mean.
+const FOCUS_PCT = /^(?:100(?:\.0+)?|\d{1,2}(?:\.\d+)?)%$/
+const FOCUS_X = ['left', 'right']
+const FOCUS_Y = ['top', 'bottom']
+const focusKw = p => p === 'center' || FOCUS_X.includes(p) || FOCUS_Y.includes(p)
+export function ttImgFocus(v) {
+  if (typeof v !== 'string') return null
+  const parts = v.trim().toLowerCase().split(/\s+/)
+  if (!parts[0] || parts.length > 2 || !parts.every(p => FOCUS_PCT.test(p) || focusKw(p))) return null
+  if (parts.length === 2) {
+    const [a, b] = parts
+    if (focusKw(a) && focusKw(b)) {
+      if ((FOCUS_X.includes(a) && FOCUS_X.includes(b)) || (FOCUS_Y.includes(a) && FOCUS_Y.includes(b))) return null
+    } else if (FOCUS_Y.includes(a) || FOCUS_X.includes(b)) return null
+  }
+  return parts.join(' ')
+}
+
 // Title fit: the longest word sets a ceiling (the CSS divides --fit by --lw), a long title steps
 // down a little (--tl), so a word never runs past the plate and lines clamp whole.
 export function ttFit(title) {
