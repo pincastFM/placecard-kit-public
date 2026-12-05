@@ -313,6 +313,6 @@ What each version added:
 - **1.6.8:** the editor's open back and the EDITOR tag, each unused until a host sets it. Every face renders 1.6.7's markup byte for byte with `openBack` unset. It adds an optional field, a component, a label and two tokens, which is a minor's kind of change, and takes a patch number because 1.7.0 is already taken. On npm it carries the tag `kit-1-6`, and `latest` stays on the newest release.
   - Card field `openBack` (section 2): `true` on a Studio card with `held: false` opens its back for an editor, with its stat values and story and no lock. The found line, the punch and the front stay as they are, and the root takes `data-open`. The app sets it on its server, for an editor only. `openBack` is typed on `TtCoreCard`.
   - `vue`: `TtEditorTag`, the EDITOR tag beside an editor's name on a post, with the class `tt-mod-editor` and the label `editor` ("EDITOR"; an empty word renders no tag). The host mounts it on an editor's post only.
-  - `css/moderation.css`: the tag's tokens `--tt-mod-editor` (its ground; unset, the text's colour) and `--tt-mod-editor-ink` (its word; unset, `Canvas`).
+  - `css/moderation.css`: the tag's tokens `--tt-mod-editor` (its ground; unset, the text's colour) and `--tt-mod-editor-ink` (its word; unset, `Canvas`). `Canvas` follows the page's `color-scheme`, not the surface under the tag, so a host that shows the tag on a dark surface inside a light page sets `--tt-mod-editor-ink`.
   - No record or emit changes.
   - The main line carries the same as 1.19.0.
