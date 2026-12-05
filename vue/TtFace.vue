@@ -55,7 +55,7 @@
           <span v-if="cap" class="ttf-art-foot"><span class="ttf-caption">{{ cap }}</span><component :is="crTag" v-if="pc.credit && L.photo" class="ttf-credit" v-bind="crLink">{{ pc.credit }}</component></span>
           <a v-else-if="crHref && pc.credit && L.photo" class="ttf-credit" :href="crHref" target="_blank" rel="noopener">{{ pc.credit }}</a>
           <span v-else-if="pc.credit && L.photo" class="ttf-credit">{{ pc.credit }}</span>
-          <svg v-if="t.held" class="ttf-pc-stamp" viewBox="0 0 88 66" role="img" :aria-label="pc.stampLabel">
+          <svg v-if="t.held && (pc.find !== '' || pc.date)" class="ttf-pc-stamp" viewBox="0 0 88 66" role="img" :aria-label="pc.stampLabel">
             <rect width="88" height="66" :fill="PC.stock" />
             <g fill="none" :stroke="PC.strike">
               <rect x="2.2" y="2.2" width="83.6" height="61.6" stroke-width="1.6" />
@@ -75,12 +75,12 @@
               </template>
             </g>
           </svg>
-          <svg v-else class="ttf-pc-stamp" data-spot="" viewBox="0 0 88 66" role="img" :aria-label="pc.spotLabel">
+          <svg v-else-if="!t.held" class="ttf-pc-stamp" data-spot="" viewBox="0 0 88 66" role="img" :aria-label="pc.spotLabel">
             <rect width="88" height="66" :fill="PC.night" />
             <rect x="2.6" y="2.6" width="82.8" height="60.8" fill="none" :stroke="PC.stock" stroke-width="1.1" stroke-dasharray="3.2 2.4" />
             <g class="ttf-pc-fields">
-              <text class="ttf-pc-j" x="8" y="14" font-size="6" font-weight="600" letter-spacing=".96" :fill="PC.steel">{{ pc.noWord }}</text>
-              <path d="M19 14.6H80" :stroke="PC.steel" stroke-width=".5" stroke-dasharray="1 1.2" />
+              <text v-if="!pc.unnumbered" class="ttf-pc-j" x="8" y="14" font-size="6" font-weight="600" letter-spacing=".96" :fill="PC.steel">{{ pc.noWord }}</text>
+              <path v-if="!pc.unnumbered" d="M19 14.6H80" :stroke="PC.steel" stroke-width=".5" stroke-dasharray="1 1.2" />
               <text v-if="pc.dist" class="ttf-pc-b" x="44" y="45" font-size="25" font-weight="900" text-anchor="middle" :fill="PC.stock">{{ pc.dist }}</text>
               <text v-if="pc.dist" class="ttf-pc-j" x="45" y="56.5" font-size="5.8" font-weight="600" letter-spacing="1.74" text-anchor="middle" :fill="PC.stock">{{ pc.toGo }}</text>
             </g>
@@ -260,7 +260,8 @@
  * A card not yet collected stays full color, with the dashed spot on its front and the locked back: the stat
  * values and the story are rule bars (core ttLockValue, ttLockBars) under the lock with the distance, and no word of
  * either reaches the page. The name is fitted as the board fits it (core ttStudioName), floodlit once collected.
- *   Card fields, read on a Studio face only: `find` (the stamp's find number), `place` (the stamp's PER line), `spot`
+ *   Card fields, read on a Studio face only: `find` (the stamp's find number; 1.6.7: `false`, a card that is never
+ *   numbered, its spot printing no "No." and no rule), `place` (the stamp's PER line), `spot`
  *   (the distance, printed in the spot and the lock), `inset` ({ img, caption }, the back's street inset), `collector`
  *   ({ n, of }, the back's foot). The chip prints the set's word and, when the set names a trek, the stop's number.
  *   1.5.0: `accent` ('#rgb' or '#rrggbb', as ttHex reads it) colors the front's waterline in place of
@@ -433,7 +434,8 @@ const pc = computed(() => {
     return { id, ...v, leadTrack: +(v.leadSize * 0.42).toFixed(2), wedge: id === 'small' ? null : `polygon(0 ${bot}%, 100% ${top}%, 100% ${bot}%)` }
   }
   nm.back = { ...nm.back, leadTrack: +(nm.back.leadSize * 0.42).toFixed(2) }
-  const find = c.find == null || c.find === '' || !Number.isFinite(Number(c.find)) ? '' : String(Number(c.find))
+  // find: false, a card that is never numbered (no "No." in its spot); false would otherwise read as 0
+  const find = c.find == null || c.find === '' || c.find === false || !Number.isFinite(Number(c.find)) ? '' : String(Number(c.find))
   const credit = ttFaceCredit(c, props.data)
   const photo = ttClean(word('photo', 'Photo'))
   const dist = up(c.spot)
@@ -450,6 +452,7 @@ const pc = computed(() => {
     footCredit: credit ? up([photo, credit.split(',')[0]].filter(Boolean).join(' ')) : '',
     credit: credit ? (photo ? photo + ': ' + credit : credit) : '',
     find,
+    unnumbered: c.find === false,
     date: ttStampDateLong(c.collected, c.tz),
     place: up(c.place),
     dist,
