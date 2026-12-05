@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 1.6.x, the card's dynamics, each opt-in. Unset (no new prop or card field), every scene in dynScenes.js is 1.6.5's
+// 1.6.6, the card's dynamics, each opt-in. Unset (no new prop or card field), every scene in dynScenes.js is 1.6.5's
 // markup byte for byte (goldens/dyn, written by 1.6.5's TtFace and TtCard); set, each piece does what it says.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'

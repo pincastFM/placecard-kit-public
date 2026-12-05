@@ -1,4 +1,4 @@
-// Types for vue/useTtStory.js (1.6.x): a card's story, one audio element played on the card's turn.
+// Types for vue/useTtStory.js (1.6.6): a card's story, one audio element played on the card's turn.
 import type { MaybeRefOrGetter } from 'vue'
 
 /** A story's clip: its URL, or the URL with its length in seconds (shown before the clip's own is known) */

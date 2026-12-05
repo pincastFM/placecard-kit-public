@@ -1,5 +1,5 @@
 /**
- * 1.6.x: a card's story, one audio element played on the card's turn, as a walk app's stop card plays its narration.
+ * 1.6.6: a card's story, one audio element played on the card's turn, as a walk app's stop card plays its narration.
  *
  *   const story = useTtStory(() => card.value.story, { autoplay: true, card: cardRef })
  *   <TtCard ref="cardRef" :card="card" @turnstart="story.turnstart" />
