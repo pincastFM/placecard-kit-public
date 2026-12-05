@@ -1,4 +1,4 @@
-// The emergence (for 1.6.x): when a player reaches a stop, the camera puts the stop in the strip of map the card leaves
+// The emergence (for 1.16.0): when a player reaches a stop, the camera puts the stop in the strip of map the card leaves
 // open, the card grows out of the stop's pin as a small disc, rests over the live map, and files back into the pin when
 // the player moves on. The pure part: the card's box over the map, the point the stop goes to (the camera's target and
 // the point the card grows from), the disc, and the lengths. The component is vue/TtEmerge.vue; the camera move is

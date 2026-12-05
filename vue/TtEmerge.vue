@@ -12,7 +12,7 @@
 
 <script setup>
 /**
- * The emergence (for 1.6.x; core/emerge.js). Over the live map, the card grows out of its stop's pin: a disc the
+ * The emergence (for 1.16.0; core/emerge.js). Over the live map, the card grows out of its stop's pin: a disc the
  * size of the pin at the point the camera put the stop (nav's arriveCamera), opening into the card's box (core's
  * ttCardRect, or the host's own `rect`) after `delay` ms, so the camera lands first. It rests there, the map still
  * live around it, until the host calls leave(): then it shrinks back into the pin and `left` is emitted. Ported from

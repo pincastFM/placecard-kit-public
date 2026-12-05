@@ -368,7 +368,8 @@ What each version added:
   - `arrivalRuleErrors` accepts and checks `land`, `false` included. A 1.14.0 validator reports `land` as not a rule key, so an app that validates other apps' rules moves to 1.15.0 before any app writes `land`.
   - The 1.6 line carries the same landing as 1.6.3, on npm under the tag `kit-1-6`, for apps that stay on that line.
   - No record, class, label, emit or face changes.
-- **1.6.x:** the emergence, the card rising from the map (section 3, "Emergence: the card rises from the map"). New parts only, so a host that uses none of them renders what it rendered before.
+- **1.16.0:** the emergence, the card rising from the map (section 3, "Emergence: the card rises from the map"). New parts only, so a host that uses none of them renders what it rendered before.
   - `core`: `ttCardRect`, `ttEmergeOrigin`, `ttEmergeRadius`, `ttDiscFrom`, `ttEmergeFrames`, `ttGrowFrom`, `ttEmergeDelay`, `TT_EMERGE_MS`, `TT_EMERGE_EASE`, `TT_EMERGE_DISC` and `TT_EMERGE_WIDE`, with types.
   - `nav`: `arriveCamera` and `ARRIVE_MS`, with types.
   - `vue`: `TtEmerge`, with the classes `tt-em`, `tt-em-box`, `tt-em-card` and `tt-em-dot` and the emits `landed` and `left`. `TtPack` and `TtCard` are unchanged.
+  - The 1.6 line carries the same emergence as 1.6.4, on npm under the tag `kit-1-6`, for apps that stay on that line.

@@ -1,4 +1,4 @@
-// Types for core/emerge.js: the emergence's pure part (for 1.6.x). The component is vue/TtEmerge.vue; the camera move
+// Types for core/emerge.js: the emergence's pure part (for 1.16.0). The component is vue/TtEmerge.vue; the camera move
 // is nav's arriveCamera.
 
 /** Each part's length in ms */

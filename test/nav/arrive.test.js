@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * arriveCamera (for 1.6.x) on the stand-in map: one easeTo that puts the stop at the point, the camera held while it
+ * arriveCamera (for 1.16.0) on the stand-in map: one easeTo that puts the stop at the point, the camera held while it
  * moves, and the hold released on every path (the timer, the safety, a throw, release()).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * TtEmerge (for 1.6.x), with Web Animations stubbed or missing: the card grows out of the pin after the delay and is
+ * TtEmerge (for 1.16.0), with Web Animations stubbed or missing: the card grows out of the pin after the delay and is
  * unseen until then, lands once (landed, taps on), files back on leave() (left, gone), fades under reduced motion or
  * with no point, grows from a smaller card, and is exported.
  */

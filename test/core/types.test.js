@@ -37,7 +37,7 @@ describe('core types (B18)', () => {
   it('each core module has its own .d.ts beside it', () => {
     const index = readFileSync(resolve(root, 'core/index.js'), 'utf8')
     const mods = [...index.matchAll(/export \* from '\.\/(\w+)\.js'/g)].map(m => m[1])
-    expect(mods.length).toBe(13) // pack.js (1.5.0), emerge.js (1.6.x)
+    expect(mods.length).toBe(13) // pack.js (1.5.0), emerge.js (1.16.0)
     for (const m of mods) expect(readFileSync(resolve(root, `core/${m}.d.ts`), 'utf8')).toMatch(/export declare/)
     const dts = readFileSync(resolve(root, 'core/index.d.ts'), 'utf8')
     expect([...dts.matchAll(/export \* from '\.\/(\w+)\.js'/g)].map(m => m[1])).toEqual(mods)
