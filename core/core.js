@@ -134,6 +134,7 @@ export function ttFilter(cards, filter = {}) {
   const list = Array.isArray(cards) ? cards : []
   const from = asSet(filter.from), set = asSet(filter.set), rarity = asSet(filter.rarity)
   const kind = asSet(filter.kind), interests = asSet(filter.interests)
+  const area = asSet(filter.area), flag = asSet(filter.flag)
   const q = ttFold(filter.q).trim()
   const missing = filter.missing === 'only' ? 'only' : !!filter.missing
   const started = missing ? ttStartedSets(list) : null
@@ -149,6 +150,8 @@ export function ttFilter(cards, filter = {}) {
     if (rarity && !rarity.has(String(c.rarity))) return false
     if (kind && !kind.has(String(c.kind))) return false
     if (interests && !(Array.isArray(c.interests) && c.interests.some(t => interests.has(String(t))))) return false
+    if (area && !area.has(String(c.area || ''))) return false
+    if (flag && !(Array.isArray(c.flags) && c.flags.some(t => flag.has(String(t))))) return false
     if (q && !ttFold(c.title).includes(q)) return false
     if (only && !only(c)) return false
     return true
@@ -164,6 +167,12 @@ export function ttFacets(cards, data = {}) {
   const apps = new Set(list.map(c => c.app)), sets = new Set(list.flatMap(ttSetsOf)), words = new Set(list.map(c => c.rarity).filter(Boolean))
   const kinds = new Set(list.map(c => c.kind).filter(k => k != null).map(String))
   const tags = new Set(list.flatMap(c => (Array.isArray(c.interests) ? c.interests : [])).map(String))
+  const areas = new Set(list.map(c => c.area).filter(a => a != null && a !== '').map(String))
+  const flags = new Set(list.flatMap(c => (Array.isArray(c.flags) ? c.flags : [])).map(String))
+  const areaOpts = Array.isArray(data.areas) && data.areas.length
+    ? data.areas.filter(a => areas.has(String(a.id))).map(a => ({ id: String(a.id), label: a.label }))
+    : [...areas].sort((a, b) => a.localeCompare(b, 'en')).map(a => ({ id: a, label: a }))
+  const flagOpts = (data.flags || []).filter(f => flags.has(String(f.id))).map(f => ({ id: String(f.id), label: f.label }))
   return {
     from: (data.apps || []).filter(a => apps.has(a.id)).map(a => ({ id: a.id, label: a.name })),
     set: (data.sets || []).filter(s => sets.has(s.id)).map(s => ({ id: s.id, label: s.name, app: s.app })),
@@ -171,6 +180,8 @@ export function ttFacets(cards, data = {}) {
     kind: (data.kinds || []).filter(k => kinds.has(String(k.id)))
       .map(k => ({ id: String(k.id), label: k.label, group: k.group ?? null, groupLabel: k.groupLabel ?? null })),
     interests: (data.interests || []).filter(i => tags.has(String(i.id))).map(i => ({ id: String(i.id), label: i.label })),
+    ...(areaOpts.length ? { area: areaOpts } : {}),
+    ...(flagOpts.length ? { flag: flagOpts } : {}),
   }
 }
 
@@ -254,6 +265,7 @@ export function ttGroup(cards, by = 'set', data = {}) {
     app: c => c.app,
     rarity: c => c.rarity || '',
     kind: c => (c.kind == null ? '' : String(c.kind)),
+    area: c => (c.area == null ? '' : String(c.area)),
     none: () => 'all',
   }[by] || (c => c.set)
   const keysOf = by === 'set' ? ttSetsOf : c => [keyOf(c)]
@@ -301,6 +313,16 @@ export function ttGroup(cards, by = 'set', data = {}) {
       if (buckets.has(k)) order.push(make(k, { label: kd.label || k, group: kd.group ?? null, groupLabel: kd.groupLabel ?? null }))
     }
     for (const k of buckets.keys()) if (!known.has(k)) order.push(make(k, { label: k || 'Other', group: null, groupLabel: null }))
+  } else if (by === 'area') {
+    const known = new Set()
+    for (const ar of data.areas || []) {
+      const k = String(ar.id)
+      known.add(k)
+      if (buckets.has(k)) order.push(make(k, { label: ar.label || k }))
+    }
+    for (const k of [...buckets.keys()].sort((a, b) => (a ? (b ? a.localeCompare(b, 'en') : -1) : 1))) {
+      if (!known.has(k)) order.push(make(k, { label: k || 'Other' }))
+    }
   } else {
     const known = new Set()
     for (const s of data.sets || []) {

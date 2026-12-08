@@ -97,7 +97,7 @@
         </div>
 
         <ol v-if="rows.length || addLi.length || finListed" ref="listEl" class="tt-path-stops">
-          <template v-for="r in rows" :key="r.id">
+          <template v-for="(r, idx) in rows" :key="r.id">
             <li
               v-if="r.via" class="is-via" :class="{ 'is-drag': !!drag && drag.from === r.via.i }"
               :style="drag && drag.from === r.via.i ? { '--tt-drag-y': `${drag.dy}px` } : undefined"
@@ -123,6 +123,17 @@
               <slot name="rarity" :stop="r.stop"><span v-if="r.rarity" class="tt-path-r">{{ r.rarity }}</span></slot>
               <span v-if="r.trip" class="tt-path-leg is-transit"><span class="tt-path-badges"><span v-for="(b, j) in r.trip.badges" :key="j" class="tt-path-badge" :class="{ 'is-plain': !b.bg }" :style="b.bg ? { background: b.bg, color: b.fg || undefined } : undefined">{{ b.name }}</span></span><span v-for="t in r.trip.words" :key="t" class="tt-path-ride">{{ t }}</span></span>
               <span v-else class="tt-path-leg">{{ r.leg }}</span>
+              <template v-for="x in (editable || $slots['stop-actions'] ? [1] : [])" :key="x">
+                <slot name="stop-actions" :stop="r.stop" :index="idx" :row="r">
+                  <span class="tt-path-ed">
+                    <button type="button" class="tt-path-eb" :disabled="idx === 0" :aria-label="`Move ${r.title} up`" @click="emit('reorder', { from: idx, to: idx - 1 })">↑</button>
+                    <button type="button" class="tt-path-eb" :disabled="idx === rows.length - 1" :aria-label="`Move ${r.title} down`" @click="emit('reorder', { from: idx, to: idx + 1 })">↓</button>
+                    <button type="button" class="tt-path-eb" :aria-label="`Swap ${r.title}`" @click="emit('swap', r.key)">{{ L.swap }}</button>
+                    <button type="button" class="tt-path-eb" :aria-label="`Remove ${r.title}`" @click="emit('remove', r.key)">{{ L.remove }}</button>
+                  </span>
+                </slot>
+              </template>
+              <template v-for="x in ($slots['stop-body'] ? [1] : [])" :key="x"><slot name="stop-body" :stop="r.stop" :index="idx" :row="r" /></template>
             </li>
           </template>
           <li v-if="fin" class="tt-path-fin">
@@ -175,9 +186,10 @@
  * open focus. Unset, the head is 1.2.0's markup exactly.
  * Slots: map ({ plan, rows }), end ({ end }: after the End chips, the app's destination search), rarity
  * ({ stop }: the app's rarity chip; the rarity word by default), add ({ close }, 1.8.0, below), to (1.11.0,
- * below: the app's destination search in the To row).
+ * below: the app's destination search in the To row), stop-actions and stop-body (1.20.0, below).
  * Emits: close, home (labels.home set), minutes (m), end (kind), start (plan), card (key); 1.8.0: mode,
- * when, move, remove, add-open, add-close; 1.11.0: no-destination (true or false).
+ * when, move, remove, add-open, add-close; 1.11.0: no-destination (true or false); 1.20.0: reorder, swap
+ * (and remove with a card's key, below).
  *
  * Summary: timed (timing 'mapbox' or 'route') reads walking minutes, distance and "N of M"; an
  * estimate reads distance and "N of M". Each leg's minutes round on the running total, at least 1,
@@ -273,6 +285,15 @@
  *   (the shown plan's totals.totalMin, rounded up as the clocks line's Arrive is), so it matches Leave
  *   and Arrive and Arrive by's first time: 29.4 reads "30 min", 87.8 reads "1 h 28 min". The list's
  *   legs stay the moving minutes, so they no longer add up to it. Unset, the number is the legs' sum.
+ *
+ * 1.20.0, off until its prop or slot is given, so a host that passes none of them renders what it did before:
+ * - editable: each card row ends in span.tt-path-ed holding four button.tt-path-eb: up and down (emit
+ *   reorder { from, to }, the row's index and the one above or below it; up is off on the first row,
+ *   down on the last), Swap (emits swap with the card's key) and Remove (emits remove with the card's
+ *   key, a string; a via row's x still emits remove with the via's index, a number). Labels swap and
+ *   remove. The indexes are the list's rows, vias included when vias are given, as its numbering is.
+ * - Slots stop-actions ({ stop, index, row }: in place of the four buttons, and shown without editable
+ *   when the host gives it) and stop-body ({ stop, index, row }: after them), on card rows only.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { durLabel, fmtDist } from '../core/dayMap.js'
@@ -294,6 +315,8 @@ const LABELS = {
   unmet: 'Leave now · Arrive {t}', leaveArrive: 'Leave {a} · Arrive {b}',
   // 1.11.0
   to: 'To', noDestination: 'No destination', farWalk: 'Too far to walk', farRun: 'Too far to run', farBike: 'Too far to bike',
+  // 1.20.0
+  swap: 'Swap', remove: 'Remove',
 }
 // The summary's word for each mode
 const MODE_WORD = { walk: 'walking', run: 'running', bike: 'biking', transit: 'byTransit' }
@@ -335,8 +358,10 @@ const props = defineProps({
   arriveFit: { type: Boolean, default: false },
   // 1.13.0 (above): off by default
   headTotal: { type: Boolean, default: false },
+  // 1.20.0 (above): off by default
+  editable: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close', 'home', 'minutes', 'end', 'start', 'card', 'mode', 'when', 'move', 'remove', 'add-open', 'add-close', 'no-destination'])
+const emit = defineEmits(['close', 'home', 'minutes', 'end', 'start', 'card', 'mode', 'when', 'move', 'remove', 'add-open', 'add-close', 'no-destination', 'reorder', 'swap'])
 
 const L = computed(() => ({ ...LABELS, ...props.labels }))
 const fill = (t, n) => String(t).replace('{n}', String(n))

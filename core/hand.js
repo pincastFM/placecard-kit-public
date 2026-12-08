@@ -13,9 +13,23 @@
 export const HAND_V = 1
 const KINDS = ['card', 'event']
 
-// An entry from a key or an { key, kind } object; null when it is not one.
+function cleanMeta(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const out = {}
+  for (const [k, v] of Object.entries(raw)) {
+    if (v !== undefined && v !== null) out[k] = v
+  }
+  return Object.keys(out).length ? out : null
+}
+
+// An entry from a key or an { key, kind, meta? } object; null when it is not one.
 export function handEntry(key, kind = 'card') {
-  if (key && typeof key === 'object') return handEntry(key.key, key.kind || 'card')
+  if (key && typeof key === 'object') {
+    const base = handEntry(key.key, key.kind || 'card')
+    if (!base) return null
+    const meta = cleanMeta(key.meta)
+    return meta ? { ...base, meta } : base
+  }
   if (key == null || key === '' || !KINDS.includes(kind)) return null
   return { key: String(key), kind }
 }
@@ -64,10 +78,47 @@ export function handToggle(hand, entry) {
   return handHas(hand, e.key, e.kind) ? handRemove(hand, e.key, e.kind) : handAdd(hand, e)
 }
 
+/** Replace `oldEntry` in-place with `newEntry`, keeping its position (and preserving meta when newEntry has none). */
+export function handReplace(hand, oldEntry, newEntry) {
+  const list = [...(hand || [])]
+  const oldE = handEntry(oldEntry)
+  const newE = handEntry(newEntry)
+  if (!oldE || !newE) return list
+  const idx = list.findIndex(x => x && same(x, oldE))
+  if (idx < 0) return list
+  if (same(oldE, newE)) {
+    list[idx] = newE.meta ? newE : (list[idx].meta ? { ...newE, meta: { ...list[idx].meta } } : newE)
+    return list
+  }
+  // Drop any pre-existing copy of newE elsewhere before replacing in-place
+  const filtered = list.filter((x, i) => i === idx || !same(x, newE))
+  const at = filtered.findIndex(x => x && same(x, oldE))
+  const keepMeta = newE.meta || (list[idx].meta ? { ...list[idx].meta } : null)
+  filtered[at] = keepMeta ? { key: newE.key, kind: newE.kind, meta: keepMeta } : { key: newE.key, kind: newE.kind }
+  return filtered
+}
+
+/** Shallow-merge `patch` into the entry's optional `meta` (null/undefined values remove keys). */
+export function handSetMeta(hand, key, patch, kind) {
+  const list = [...(hand || [])]
+  const idx = indexOf(list, key, kind)
+  if (idx < 0 || !patch || typeof patch !== 'object') return list
+  const merged = cleanMeta({ ...(list[idx].meta || {}), ...patch })
+  list[idx] = merged ? { key: list[idx].key, kind: list[idx].kind, meta: merged } : { key: list[idx].key, kind: list[idx].kind }
+  return list
+}
+
 // ── Keeping a hand (the caller writes it to storage) ───────────────────────────────
-/** A hand as a plain object to store: { v, zone, entries }. */
+/** A hand as a plain object to store: { v, zone, entries }. Omits `meta` when absent for byte compatibility. */
 export function handSave(hand, zone) {
-  return { v: HAND_V, zone: String(zone || ''), entries: (hand || []).map(e => ({ key: String(e.key), kind: e.kind })) }
+  return {
+    v: HAND_V,
+    zone: String(zone || ''),
+    entries: (hand || []).map((e) => {
+      const meta = cleanMeta(e.meta)
+      return meta ? { key: String(e.key), kind: e.kind, meta } : { key: String(e.key), kind: e.kind }
+    }),
+  }
 }
 
 const toSet = (x) => (x instanceof Set ? x : x instanceof Map ? new Set(x.keys()) : new Set([...(x || [])].map(String)))

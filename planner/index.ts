@@ -14,6 +14,9 @@ export { TRANSIT_WALK } from './path/transit'
 export type { TransitAsk, TransitWalkFit } from './path/transit'
 // 1.11.0: the pace's cap on a path's cards (solvePath's opts.paceMin), as PathPlan.pace reports it
 export type { PaceRead } from './path/pace'
+// 1.20.0: dealPath, the walkable route dealer
+export { dealPath } from './path/index'
+export type { DealableCard, DealPathOptions, DealPathResult } from './path/index'
 export { MODES, meters, estMin, estM, reachM } from './path/geo'
 export type { PlanRequest, Candidate, PlanEnd, ItineraryRecord, ItineraryStop } from './path/types'
 export { solveDay, handToDay, dayCore, handEntry, DAY_DEFAULTS, DAY_HOURS, fullRules } from './day/index'

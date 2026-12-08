@@ -450,7 +450,7 @@ const current = ref(null)
 
 // Chips: a facet only with two or more options or while on; Missing only with missing cards.
 // Only the facets the table offers (options.facets, T.facetOptions); options.missing false drops the Missing chip.
-const FACETS = ['from', 'set', 'kind', 'interests', 'rarity']
+const FACETS = ['from', 'set', 'area', 'kind', 'interests', 'flag', 'rarity']
 const missCount = computed(() => (props.options.missing === false ? 0 : crMissingCount(T.cards)))
 const chips = computed(() => {
   const out = []
@@ -459,9 +459,17 @@ const chips = computed(() => {
   for (const f of FACETS) {
     if (!T.facetOptions.includes(f)) continue
     const opts = T.facets[f] || []
-    if (opts.length < 2 && !T.filter[f].length) continue
-    const chip = { k: f, ...crChip(f, T.filter[f], T.facets, meta.value) }
+    const cur = Array.isArray(T.filter[f]) ? T.filter[f] : []
+    if (f === 'flag' && opts.length === 1) {
+      const onlyOpt = opts[0]
+      const on = cur.includes(String(onlyOpt.id))
+      out.push({ k: 'flag', name: onlyOpt.label, value: '', on, toggle: true })
+      continue
+    }
+    if (opts.length < 2 && !cur.length) continue
+    const chip = { k: f, ...crChip(f, cur, T.facets, meta.value) }
     if (f === 'set' && setWord()) chip.name = setWord()
+    else if (W.value[f] && typeof W.value[f] === 'string') chip.name = W.value[f]
     out.push(chip)
   }
   if (props.options.sortChip === false) return out
@@ -799,8 +807,8 @@ function measure() {
 // ── Popover: filters and sort
 const pop = ref(null) // { k, el }
 const popPos = ref({})
-const POPNAME = { from: 'From', set: 'Set', rarity: 'Rarity', kind: 'Kind', interests: 'Interests', sort: 'Sort' }
-const facetName = k => (k === 'set' && setWord()) || POPNAME[k] || k
+const POPNAME = { from: 'From', set: 'Set', rarity: 'Rarity', kind: 'Kind', interests: 'Interests', area: 'Area', flag: 'Flags', sort: 'Sort' }
+const facetName = k => (k === 'set' && setWord()) || (typeof W.value[k] === 'string' && W.value[k]) || POPNAME[k] || k
 const appColor = id => ((meta.value.apps || []).find(a => a.id === id) || {}).color || null
 const popView = computed(() => {
   if (!pop.value) return null
@@ -815,6 +823,8 @@ const popView = computed(() => {
     rarity: id => c => c.rarity === id,
     kind: id => c => String(c.kind) === id,
     interests: id => c => Array.isArray(c.interests) && c.interests.map(String).includes(id),
+    area: id => c => String(c.area || '') === id,
+    flag: id => c => Array.isArray(c.flags) && c.flags.map(String).includes(id),
   }[k]
   const accent = id => { const c = T.cards.find(x => String(x.kind) === id && x.accent); return c ? c.accent : null }
   let opts = (T.facets[k] || []).map(o => ({
@@ -822,7 +832,7 @@ const popView = computed(() => {
     mk: k === 'from' ? appColor(o.id) : k === 'set' ? appColor(o.app) : k === 'kind' ? accent(String(o.id)) : null,
     gold: k === 'rarity' && !!o.top, group: o.group, groupLabel: o.groupLabel,
   }))
-  if (k === 'rarity' || k === 'kind' || k === 'interests') opts = opts.filter(o => o.n > 0 || o.on)
+  if (k === 'rarity' || k === 'kind' || k === 'interests' || k === 'area' || k === 'flag') opts = opts.filter(o => o.n > 0 || o.on)
   const rows = k === 'kind' ? crKindRows(opts) : [{ key: k, label: '', options: opts }]
   return { k, name: facetName(k), multi: true, any: picked.size > 0, rows }
 })
@@ -851,6 +861,11 @@ function onMissing(v) {
 }
 function onChip(k, el) {
   if (k === 'missing') { closePop(); change(() => { T.filter.missing = T.filter.missing ? false : 'only' }); return }
+  if (k === 'flag' && (T.facets.flag || []).length === 1) {
+    closePop()
+    change(() => t.toggleFacet('flag', T.facets.flag[0].id))
+    return
+  }
   if (pop.value && pop.value.k === k && pop.value.el === el) { closePop(); return }
   openPop(k, el)
 }

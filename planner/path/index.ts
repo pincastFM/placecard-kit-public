@@ -21,6 +21,8 @@ import { arriveGapOf, baseLine, capCandidates, capOf, estimateMin, gapOf, legMin
 import type { PaceRead } from './pace'
 
 export { planItinerary, PLAN_VERSION } from './plan'
+export { dealPath } from './deal'
+export type { DealableCard, DealPathOptions, DealPathResult } from './deal'
 
 export interface PathPlan {
   record: PlanRecord
