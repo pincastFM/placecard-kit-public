@@ -15,7 +15,7 @@
  * the stored one. Reads only on the client; on the server the hand is empty and nothing is stored.
  */
 import { ref, computed, watch, toValue } from 'vue'
-import { handAdd, handRemove, handMove, handToggle, handHas, handSave, handRestore } from '../core/hand.js'
+import { handAdd, handRemove, handMove, handToggle, handReplace, handSetMeta, handHas, handSave, handRestore } from '../core/hand.js'
 import { safeLocal } from '../core/safeStorage.js'
 
 export const TT_HAND_STORE = 'vt_hand_'
@@ -78,6 +78,9 @@ export function useTtHand(zone, { demo = false, store = safeLocal, key: keyOpt =
     add: (entry, index) => { hand.value = handAdd(hand.value, entry, index) },
     remove: (k, kind) => { hand.value = handRemove(hand.value, k, kind) },
     move: (from, to) => { hand.value = handMove(hand.value, from, to) },
+    reorder: (from, to) => { hand.value = handMove(hand.value, from, to) },
+    replace: (oldEntry, newEntry) => { hand.value = handReplace(hand.value, oldEntry, newEntry) },
+    setMeta: (k, patch, kind) => { hand.value = handSetMeta(hand.value, k, patch, kind) },
     toggle: (entry) => { hand.value = handToggle(hand.value, entry) },
     clear: () => { hand.value = [] },
   }

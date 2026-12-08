@@ -53,11 +53,22 @@
         </div>
 
         <ol v-if="rows.length" class="tt-path-stops">
-          <li v-for="r in rows" :key="r.id">
+          <li v-for="(r, idx) in rows" :key="r.id">
             <span class="tt-path-n">{{ r.n }}</span>
             <button class="tt-path-nm" type="button" @click="emit('card', r.key)">{{ r.title }}</button>
             <slot name="rarity" :stop="r.stop"><span v-if="r.rarity" class="tt-path-r">{{ r.rarity }}</span></slot>
             <span class="tt-path-leg">{{ r.leg }}</span>
+            <template v-for="x in (editable || $slots['stop-actions'] ? [1] : [])" :key="x">
+              <slot name="stop-actions" :stop="r.stop" :index="idx" :row="r">
+                <span class="tt-path-ed">
+                  <button type="button" class="tt-path-eb" :disabled="idx === 0" :aria-label="`Move ${r.title} up`" @click="emit('reorder', { from: idx, to: idx - 1 })">↑</button>
+                  <button type="button" class="tt-path-eb" :disabled="idx === rows.length - 1" :aria-label="`Move ${r.title} down`" @click="emit('reorder', { from: idx, to: idx + 1 })">↓</button>
+                  <button type="button" class="tt-path-eb" :aria-label="`Swap ${r.title}`" @click="emit('swap', r.key)">{{ L.swap }}</button>
+                  <button type="button" class="tt-path-eb" :aria-label="`Remove ${r.title}`" @click="emit('remove', r.key)">{{ L.remove }}</button>
+                </span>
+              </slot>
+            </template>
+            <template v-for="x in ($slots['stop-body'] ? [1] : [])" :key="x"><slot name="stop-body" :stop="r.stop" :index="idx" :row="r" /></template>
           </li>
           <li v-if="fin" class="tt-path-fin">
             <span class="tt-path-n" />
@@ -120,6 +131,7 @@ const LABELS = {
   open: 'Open', start: 'Back here', destination: 'Destination',
   walking: 'walking', go: 'Start', didntFit: "Didn't fit",
   none: 'None in {n} min', far: 'Too far for {n} min', failed: 'No route', planning: 'Planning',
+  swap: 'Swap', remove: 'Remove',
 }
 
 const props = defineProps({
@@ -137,8 +149,9 @@ const props = defineProps({
   cardFor: { type: Function, default: () => null },
   labels: { type: Object, default: () => ({}) },
   reduced: { type: Boolean, default: false },
+  editable: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close', 'home', 'minutes', 'end', 'start', 'card'])
+const emit = defineEmits(['close', 'home', 'minutes', 'end', 'start', 'card', 'reorder', 'swap', 'remove'])
 
 const L = computed(() => ({ ...LABELS, ...props.labels }))
 const fill = (t, n) => String(t).replace('{n}', String(n))

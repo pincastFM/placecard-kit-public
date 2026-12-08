@@ -161,6 +161,10 @@ export function crHead(group, data = {}, heldNums = null, { missingOnly = false 
     const first = (g.cards || [])[0]
     return { name: g.label, sub: g.groupLabel && g.groupLabel !== g.label ? g.groupLabel : '', n: g.shown, of: null, unit: null, shown: null, gold: false, color: (first && first.accent) || 'var(--chrome-3)', bar: null, label: g.label }
   }
+  if (g.kind === 'area') {
+    const first = (g.cards || [])[0]
+    return { name: g.label, sub: '', n: g.shown, of: null, unit: null, shown: null, gold: false, color: (first && first.accent) || 'var(--chrome-3)', bar: null, label: g.label }
+  }
   return { name: 'All', sub: '', n: g.shown, of: null, unit: null, shown: null, gold: false, color: 'var(--chrome-3)', bar: null, label: 'All' }
 }
 
@@ -189,7 +193,7 @@ export function crLedger(columns, present, data = {}, heldNums = null, fig = nul
 const titleCase = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase())
 export function crChip(facet, picked, facets = {}, data = {}) {
   const list = Array.isArray(picked) ? picked : []
-  const name = { from: 'From', set: 'Set', rarity: 'Rarity', kind: 'Kind', interests: 'Interests' }[facet] || facet
+  const name = { from: 'From', set: 'Set', rarity: 'Rarity', kind: 'Kind', interests: 'Interests', area: 'Area', flag: 'Flags' }[facet] || facet
   if (!list.length) return { name, value: '', on: false }
   if (list.length > 1) return { name, value: String(list.length), on: true }
   const id = String(list[0])

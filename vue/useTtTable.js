@@ -36,7 +36,7 @@ import { safeLocal } from '../core/safeStorage.js'
 import { TT_FACET_IDS } from '../core/tabletop.js'
 
 export const TT_GROUPS = Object.freeze([
-  { id: 'set', label: 'Set' }, { id: 'app', label: 'App' }, { id: 'kind', label: 'Kind' }, { id: 'rarity', label: 'Rarity' }, { id: 'none', label: 'None' },
+  { id: 'set', label: 'Set' }, { id: 'app', label: 'App' }, { id: 'kind', label: 'Kind' }, { id: 'rarity', label: 'Rarity' }, { id: 'area', label: 'Area' }, { id: 'none', label: 'None' },
 ])
 export const TT_SORTS = Object.freeze([
   { id: 'newest', label: 'Newest' }, { id: 'rarest', label: 'Rarest' }, { id: 'name', label: 'Name' }, { id: 'number', label: 'Number' },
@@ -45,7 +45,8 @@ export const TT_DEFAULT_W = Object.freeze({ phone: 111, laptop: 150 })
 // The table's inner width from which it is a laptop: a 960 px window less the 32 px gutters
 export const TT_WIDE_AT = 896
 const PHONE_INNER = 366   // a 390 phone less 12 px gutters, until the table is measured
-const FACETS = TT_FACET_IDS   // from, set, rarity, kind, interests
+const DEFAULT_GROUPS = Object.freeze(TT_GROUPS.filter(g => g.id !== 'area'))
+const FACETS = TT_FACET_IDS   // from, set, rarity, kind, interests, area, flag
 const ok = (list, v) => list.some(x => x.id === v)
 
 /**
@@ -75,7 +76,12 @@ export function useTtTable(data, { key = 'tt_table', gap = 8, wide = null, store
   const cards = computed(() => (Array.isArray(meta.value.cards) ? meta.value.cards : []))
 
   // ── Filters, sort, groups
-  const filter = reactive({ from: [], set: [], rarity: [], kind: [], interests: [], missing: false, q: '', only: false })
+  const initFilter = { from: [], set: [], rarity: [], kind: [], interests: [], missing: false, q: '', only: false }
+  if (Array.isArray(facetIds)) {
+    if (facetIds.includes('area')) initFilter.area = []
+    if (facetIds.includes('flag')) initFilter.flag = []
+  }
+  const filter = reactive(initFilter)
   const onlyOn = computed(() => !!filter.only && typeof only === 'function')
   const sortOptions = Array.isArray(sortIds) && sortIds.length
     ? Object.freeze(sortIds.map(id => TT_SORTS.find(s => s.id === id)).filter(Boolean))
@@ -84,7 +90,7 @@ export function useTtTable(data, { key = 'tt_table', gap = 8, wide = null, store
   const sort = ref(ok(sortOptions, 'newest') ? 'newest' : (sortOptions[0] || TT_SORTS[0]).id)
   const offered = Array.isArray(groupIds) && groupIds.length
     ? Object.freeze(groupIds.map(id => TT_GROUPS.find(g => g.id === id)).filter(Boolean))
-    : TT_GROUPS
+    : DEFAULT_GROUPS
   const relabel = g => (groupLabels && typeof groupLabels[g.id] === 'string' && groupLabels[g.id] ? Object.freeze({ ...g, label: groupLabels[g.id] }) : g)
   const groupOptions = groupLabels ? Object.freeze(offered.map(relabel)) : offered
   const groupBy = ref(ok(groupOptions, firstGroup) ? firstGroup : (groupOptions[0] || TT_GROUPS[0]).id)
@@ -106,15 +112,16 @@ export function useTtTable(data, { key = 'tt_table', gap = 8, wide = null, store
     ? ttCountLabel({ cards: heldCount.value, missing: counts.value.missing }, true)
     : ttCountLabel(counts.value, !!filter.missing)))
   const searching = computed(() => !!String(filter.q || '').trim())
-  const filtering = computed(() => FACETS.some(f => filter[f].length) || !!filter.missing || searching.value || onlyOn.value)
+  const filtering = computed(() => FACETS.some(f => Array.isArray(filter[f]) && filter[f].length) || !!filter.missing || searching.value || onlyOn.value)
 
   function toggleFacet(kind, id) {
     if (!facetOptions.includes(kind)) return
     const v = String(id)
-    filter[kind] = filter[kind].includes(v) ? filter[kind].filter(x => x !== v) : [...filter[kind], v]
+    const cur = Array.isArray(filter[kind]) ? filter[kind] : []
+    filter[kind] = cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]
   }
   function clearFilters() {
-    for (const f of FACETS) filter[f] = []
+    for (const f of FACETS) if (Array.isArray(filter[f])) filter[f] = []
     filter.missing = false
     filter.q = ''
     filter.only = false

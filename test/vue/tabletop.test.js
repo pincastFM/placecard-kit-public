@@ -106,7 +106,7 @@ describe('what a table offers: useTtTable sorts and facets', () => {
   it('unset, all of them', () => {
     const t = useTtTable(DATA())
     expect(t.sortOptions.map(s => s.id)).toEqual(['newest', 'rarest', 'name', 'number'])
-    expect(t.facetOptions).toEqual(['from', 'set', 'rarity', 'kind', 'interests'])
+    expect(t.facetOptions).toEqual(['from', 'set', 'rarity', 'kind', 'interests', 'area', 'flag'])
     expect(t.sort.value).toBe('newest')
   })
   it('sorts: the offered ones, in order; the first when newest is not offered; others refused, stored or set', () => {

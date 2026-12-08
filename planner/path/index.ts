@@ -8,6 +8,8 @@ import type { LeftOver, PlanRecord } from '../../contract/record'
 import { upgradeV1 } from '../record'
 
 export { planItinerary, PLAN_VERSION } from './plan'
+export { dealPath } from './deal'
+export type { DealableCard, DealPathOptions, DealPathResult } from './deal'
 
 export interface PathPlan {
   record: PlanRecord

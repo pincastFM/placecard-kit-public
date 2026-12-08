@@ -14,9 +14,9 @@ export const ttAppIdOk = id => typeof id === 'string' && TT_APP_ID_RE.test(id)
 // Pincast's own apps, as examples and for the types. Not a gate since 1.6.0: nothing checks a config against it.
 export const TT_APP_IDS = Object.freeze(['treehopper', 'verythere', 'studio'])
 // useTtTable's TT_GROUPS and TT_SORTS, by id (a test holds them equal); the facets are useTtTable's own list
-export const TT_GROUP_IDS = Object.freeze(['set', 'app', 'kind', 'rarity', 'none'])
+export const TT_GROUP_IDS = Object.freeze(['set', 'app', 'kind', 'rarity', 'area', 'none'])
 export const TT_SORT_IDS = Object.freeze(['newest', 'rarest', 'name', 'number'])
-export const TT_FACET_IDS = Object.freeze(['from', 'set', 'rarity', 'kind', 'interests'])
+export const TT_FACET_IDS = Object.freeze(['from', 'set', 'rarity', 'kind', 'interests', 'area', 'flag'])
 
 // ── Tokens. A test derives each list from the stylesheets, so none can drift.
 // The 22 a theme supplies, every one (css/themes/cardroom.css declares them on .tt)

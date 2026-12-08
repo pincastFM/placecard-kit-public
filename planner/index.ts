@@ -1,6 +1,6 @@
 // The planner: two solvers, one record (kit CONTRACT.md).
-export { solvePath, planItinerary, planInput, PLAN_VERSION } from './path/index'
-export type { PathPlan, NamedWalk, NamedDirections } from './path/index'
+export { solvePath, planItinerary, planInput, dealPath, PLAN_VERSION } from './path/index'
+export type { PathPlan, NamedWalk, NamedDirections, DealableCard, DealPathOptions, DealPathResult } from './path/index'
 export { MODES, meters, estMin, estM, reachM } from './path/geo'
 export type { PlanRequest, Candidate, PlanEnd, ItineraryRecord, ItineraryStop } from './path/types'
 export { solveDay, handToDay, dayCore, handEntry, DAY_DEFAULTS, DAY_HOURS, fullRules } from './day/index'

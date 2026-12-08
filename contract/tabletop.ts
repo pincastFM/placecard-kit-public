@@ -11,9 +11,9 @@ export type TtAppId = 'treehopper' | 'verythere' | 'studio' | (string & {})
 export type TtKitFaceId = 'stop' | 'destination' | 'treehopper' | 'studio'
 /** A face: one of the kit's, or the app's own under its own id (core TT_FACE_ID_RE; 1.6.0) */
 export type TtFaceId = TtKitFaceId | (string & {})
-export type TtGroupId = 'set' | 'app' | 'kind' | 'rarity' | 'none'
+export type TtGroupId = 'set' | 'app' | 'kind' | 'rarity' | 'area' | 'none'
 export type TtSortId = 'newest' | 'rarest' | 'name' | 'number'
-export type TtFacetId = 'from' | 'set' | 'rarity' | 'kind' | 'interests'
+export type TtFacetId = 'from' | 'set' | 'rarity' | 'kind' | 'interests' | 'area' | 'flag'
 
 /** A string, a Vue ref of one, or a getter (read live) */
 export type TtLive<T> = T | { value: T } | (() => T)
