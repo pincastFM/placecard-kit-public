@@ -316,3 +316,8 @@ What each version added:
   - `css/moderation.css`: the tag's tokens `--tt-mod-editor` (its ground; unset, the text's colour) and `--tt-mod-editor-ink` (its word; unset, `Canvas`). `Canvas` follows the page's `color-scheme`, not the surface under the tag, so a host that shows the tag on a dark surface inside a light page sets `--tt-mod-editor-ink`.
   - No record or emit changes.
   - The main line carries the same as 1.19.0.
+- **1.6.9:** ordered/editable route hand, `area` grouping and facet, `flag` capability facet, `dealPath` walkable route dealer, and `TtPath` editable mode, each opt-in. Unset, every golden stays 1.6.8 byte for byte. It adds optional fields, helpers, facets, and props, taking a patch number because 1.7.0 is already taken. On npm it carries the tag `kit-1-6`, and `latest` stays on the newest release.
+  - `core/hand`: optional `meta` object on `HandEntry` (omitted when empty), plus `handReplace` and `handSetMeta`; `useTtHand` exposes `reorder`, `replace`, and `setMeta`.
+  - `core`: optional `area` grouping (`TT_GROUP_IDS` includes `'area'`, opt-in via `options.groups`) and `area` / `flag` facets (`TT_FACET_IDS` includes `'area'` and `'flag'`; a single-option `flag` renders as a 1-tap toggle chip in `TtTable`).
+  - `planner`: `dealPath(cards, opts)` deterministic walkable route dealer supporting `vibe`, `area`, `requireFlag`, `count`, `maxStepM`, `excludeKeys`, and swap alternatives.
+  - `vue`: `TtPath` opt-in `editable` prop emitting `reorder`, `swap`, and `remove`, plus `#stop-actions` and `#stop-body` slots.
