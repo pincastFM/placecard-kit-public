@@ -44,9 +44,9 @@ It returns:
 | `table` | no | `{ key, widths: { phone, laptop }, stacked, only }`: the storage key of the remembered view, the starting card widths in px, whether piles open stacked, and the table's own filter (a function of a card). |
 | `labels` | no | The table's words, each a string, and `groups`: `{ [group id]: label }`. Unset, the kit's English. |
 | `links` | no | `{ back: { label, href }, empty: [{ label, href }] }`. |
-| `groups` | no | The groupings offered, from `TT_GROUP_IDS` (`set`, `app`, `kind`, `rarity`, `none`). The first is the starting one. |
+| `groups` | no | The groupings offered, from `TT_GROUP_IDS` (`set`, `app`, `kind`, `rarity`, `area`, `none`). The first is the starting one. Unset, all of them but `area` (1.20.0), which a host names to offer. |
 | `sorts` | no | The sorts offered, from `TT_SORT_IDS` (`newest`, `rarest`, `name`, `number`). `newest` starts when offered, else the first. |
-| `filters` | no | `{ facets, missing, search }`: which of `TT_FACET_IDS` (`from`, `set`, `rarity`, `kind`, `interests`) get chips; `missing: false` drops the Missing chip; `search: false` drops the search. |
+| `filters` | no | `{ facets, missing, search }`: which of `TT_FACET_IDS` (`from`, `set`, `rarity`, `kind`, `interests`, `area`, `flag`) get chips; `missing: false` drops the Missing chip; `search: false` drops the search. `area` and `flag` (1.20.0) read the card fields `area` and `flags`, so they show no chip on cards without them. |
 | `map` | no | A component that draws a day or the cards' marks from the kit's query. |
 
 ### The collection
@@ -411,3 +411,10 @@ What each version added:
   - The `registry` subpath's `tz`: what a host does when it learns its zone only after the first draw (section 3). Docs only.
   - No record or emit changes.
   - The 1.6 line carries the same as 1.6.7 and 1.6.8, on npm under the tag `kit-1-6`, for apps that stay on that line.
+- **1.20.0:** the 1.6 line's 1.6.9 on the main line: an ordered and editable route hand, `area` grouping, the `area` and `flag` facets, the planner's `dealPath` and `TtPath`'s editable mode, each opt-in. A host that uses none of them renders 1.19.0's markup byte for byte, and no face changes.
+  - `core/hand`: `HandEntry` takes an optional `meta` object, left out when empty, so a hand with none saves as 1.19.0 saved it. New: `handReplace` (an entry swapped in place, its `meta` kept when the new one has none) and `handSetMeta` (a shallow merge; `null` or `undefined` removes a key). `useTtHand` adds `reorder`, `replace` and `setMeta`.
+  - `core`: the `area` grouping (`TT_GROUP_IDS` adds `'area'`; offered only when the host's `groups` names it) and the `area` and `flag` facets (`TT_FACET_IDS` adds `'area'` and `'flag'`), read from the card fields `area` (a string) and `flags` (a list of ids). `area`'s options are the areas the cards carry, sorted, or in the order of the collection's `areas`; `flag`'s are the collection's `flags` that a card carries. A chip shows only with two or more options or while on, except a `flag` facet with one option, a one-tap toggle chip in `TtTable`; cards without `area` or `flags` get no new chip. Unset, `useTtTable`'s `facetOptions` lists all seven ids. A facet's chip and popover take `labels[facet]` as their word when the host sets it as a string.
+  - `planner`: `dealPath(cards, opts)`, a deterministic walkable route dealer: `count` stops (4, from 2 to 6) around an anchor or an `area`, `interests` to favour, a `requireFlag` stop placed last, `diverseKinds`, `maxRadiusM`, `maxAlts` swap alternatives for each stop, and a `seed`. Types `DealableCard`, `DealPathOptions` and `DealPathResult`.
+  - `TtPath`: the `editable` prop gives each card row up, down, Swap and Remove (`span.tt-path-ed`, `button.tt-path-eb`; the emits `reorder` { from, to }, `swap` and `remove` with the card's key; the labels `swap` and `remove`), and the slots `stop-actions` and `stop-body` ({ stop, index, row }) sit on card rows. With `vias`, a via row keeps its own x and handle, `remove` from it still carries the via's index (a number, where a card row's is its key, a string), and the indexes count the list's rows, vias included. Two more classes in `TT_CLASSES`: `tt-path-ed`, `tt-path-eb`.
+  - No record, mechanic, token or face changes.
+  - The 1.6 line carries the same as 1.6.9, on npm under the tag `kit-1-6`, for apps that stay on that line.
