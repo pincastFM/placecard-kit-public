@@ -17,6 +17,12 @@
  *     snaps onto it, eased on a time constant. Off route, the direction of actual movement,
  *     but only once the walker has moved for real (GPS noise at a standstill never spins the
  *     map).
+ *   - Real walking beats the route (1.6.10, DM-031): near the route but walking another way,
+ *     the map turns to where the walker is going. It takes over when the last 15 m of travel
+ *     (nav/moveHeading.js) runs 60 degrees or more off the route ahead AND has carried the
+ *     walker less than half that far along the route; the route takes back over under 40
+ *     degrees or once the walker follows it again. Following the route round a corner counts
+ *     as following, so the route's early turn at corners is kept.
  *   - Motion: between fixes the walker's position is animated at constant speed over the
  *     real interval between fixes, and camera and dot move in the same frame.
  *   - Dot: an HTML dot placed at the projected point every frame; the GeoJSON dot updates
@@ -33,6 +39,11 @@
  *   follower.stop()                 // before the page moves the camera itself, and on exit
  *
  * Options beyond those three:
+ *   onRelock   follow again on its own (1.6.10, DM-031): called once, while the page has the
+ *              camera unlocked, when nobody has touched the map for relockMs (8000) and the
+ *              walker has gone relockM (10 m) since the last touch. Pass the page's Recenter.
+ *              Unset, the follower never relocks by itself (1.6.9's behavior).
+ *   relockMs, relockM   the two thresholds above
  *   trace      an array that collects one entry per frame (or ?navtrace=1 on the page URL)
  *   dotStyle   the HTML dot's inline CSS (default: NYID's white dot in a blue ring). The dot has
  *              no class, so a page can also restyle it with `#map > div:not([class])`
@@ -47,6 +58,7 @@ import { distance } from '@turf/distance'
 import { lineString, point } from '@turf/helpers'
 import { length } from '@turf/length'
 import { nearestPointOnLine } from '@turf/nearest-point-on-line'
+import { createMoveHeading } from './moveHeading.js'
 
 // The functions navFollow used from @turf/turf 7.2, which re-exports each from these packages
 const turf = { along, bearing, destination, distance, length, lineString, nearestPointOnLine, point }
@@ -66,6 +78,12 @@ export function createNavFollower(map, opts = {}) {
   const isLocked = opts.isLocked || (() => true)
   const dotStyle = opts.dotStyle || DOT_CSS
   const dotLayers = opts.dotLayers || DOT_LAYERS
+  const onRelock = typeof opts.onRelock === 'function' ? opts.onRelock : null
+  const RELOCK_MS = isFinite(opts.relockMs) ? opts.relockMs : 8000
+  const RELOCK_M = isFinite(opts.relockM) ? opts.relockM : 10
+  const TOUCH_STALE_MS = 30000 // a finger "down" this long without a word is treated as lifted
+  const MOVE_OFF_DEG = 60    // real walking takes over this far off the route ahead...
+  const MOVE_BACK_DEG = 40   // ...and gives it back under this
   const LOOK_AHEAD_M = 25
   const SNAP_M = 20          // show the walker on the route when the fix is this close to it
   const HEADING_TAU = 450    // ms; how quickly the map turns toward a new heading (peak about 320 deg/s on a 145 deg corner)
@@ -81,11 +99,25 @@ export function createNavFollower(map, opts = {}) {
   let lastFixAt = 0
   let lastFrame = 0
   let lastMovedFrom = null
+  const moves = createMoveHeading()
+  let movingOwn = false      // real walking has the heading, not the route
+  let lastTarget = null
+  let touchAt = 0            // last touch on the map (or the first fix seen unlocked)
+  let touchFrom = null       // where the walker was then
+  let touching = false
+  let sawUnlocked = false
 
   const setOp = (layer, props) => {
     try { if (map.getLayer(layer)) for (const [k, v] of props) map.setPaintProperty(layer, k, v) } catch (e) {}
   }
   const onMove = () => { if (dot && shown) place(shown) }
+  // Touches, for onRelock only: a gesture (Mapbox sets originalEvent), or a finger or button down.
+  const touched = () => { touchAt = performance.now(); touchFrom = shown || lastTarget }
+  const onGesture = (e) => { if (e && e.originalEvent) touched() }
+  const onDown = () => { touching = true; touched() }
+  const onUp = () => { touching = false; touchAt = performance.now() }
+  const TOUCH_EVENTS = [['movestart', onGesture], ['move', onGesture], ['moveend', onGesture], ['wheel', onGesture],
+    ['touchstart', onDown], ['mousedown', onDown], ['touchend', onUp], ['touchcancel', onUp], ['mouseup', onUp]]
 
   function hold() {
     if (own) return
@@ -97,6 +129,7 @@ export function createNavFollower(map, opts = {}) {
     map.getContainer().appendChild(dot)
     for (const l of dotLayers) setOp(l.id, l.hide)
     map.on('move', onMove)
+    if (onRelock) for (const [ev, fn] of TOUCH_EVENTS) map.on(ev, fn)
   }
 
   function stop() {
@@ -106,12 +139,20 @@ export function createNavFollower(map, opts = {}) {
     for (const k of CAMERA_METHODS) map[k] = own[k]
     own = null
     try { map.off('move', onMove) } catch (e) {}
+    if (onRelock) for (const [ev, fn] of TOUCH_EVENTS) { try { map.off(ev, fn) } catch (e) {} }
     if (dot) { dot.remove(); dot = null }
     for (const l of dotLayers) setOp(l.id, l.show)
     shown = null
     heading = null
     lastFixAt = 0
     lastMovedFrom = null
+    moves.reset()
+    movingOwn = false
+    lastTarget = null
+    touchAt = 0
+    touchFrom = null
+    touching = false
+    sawUnlocked = false
   }
 
   function place(lngLat) {
@@ -150,9 +191,34 @@ export function createNavFollower(map, opts = {}) {
     if (metersBetween(here, ahead) < 3) {
       // At the end of the route: face along its last stretch.
       const back = turf.along(line, Math.max(0, total - LOOK_AHEAD_M / 1000), { units: 'kilometers' }).geometry.coordinates
-      return { pos: snapped.properties.dist * 1000 <= SNAP_M ? here : fix, heading: turf.bearing(turf.point(back), turf.point(here)) }
+      return { pos: snapped.properties.dist * 1000 <= SNAP_M ? here : fix, heading: turf.bearing(turf.point(back), turf.point(here)), along, line }
     }
-    return { pos: snapped.properties.dist * 1000 <= SNAP_M ? here : fix, heading: turf.bearing(turf.point(here), turf.point(ahead)) }
+    return { pos: snapped.properties.dist * 1000 <= SNAP_M ? here : fix, heading: turf.bearing(turf.point(here), turf.point(ahead)), along, line }
+  }
+
+  // Real walking against the route (DM-031): true while the walker's own direction has the heading.
+  function walkingOwnWay(r, mv) {
+    if (!mv) return movingOwn // standing or slowing: keep what was decided, the heading holds
+    const off = Math.abs(angle(r.heading, mv.heading))
+    let progress = 0
+    try { progress = (r.along - turf.nearestPointOnLine(r.line, turf.point(mv.from), { units: 'kilometers' }).properties.location) * 1000 } catch (e) { progress = mv.meters }
+    if (!movingOwn) return off >= MOVE_OFF_DEG && progress < 0.5 * mv.meters
+    return !(off < MOVE_BACK_DEG || progress >= 0.8 * mv.meters)
+  }
+
+  // Follow again on its own (onRelock): untouched for RELOCK_MS, and the walker has moved RELOCK_M since.
+  function maybeRelock(now, target) {
+    if (!onRelock) return
+    if (isLocked()) { sawUnlocked = false; touchFrom = null; return }
+    if (!sawUnlocked) {
+      sawUnlocked = true
+      if (!touchFrom) { touchFrom = target; touchAt = Math.max(touchAt, now) }
+    }
+    const fingerDown = touching && now - touchAt < TOUCH_STALE_MS
+    if (fingerDown || now - touchAt < RELOCK_MS || !touchFrom || metersBetween(touchFrom, target) < RELOCK_M) return
+    touchFrom = null
+    sawUnlocked = false
+    try { onRelock() } catch (e) {}
   }
 
   function update(fixIn) {
@@ -164,9 +230,13 @@ export function createNavFollower(map, opts = {}) {
     const dur = lastFixAt ? Math.min(1200, Math.max(250, now - lastFixAt)) : 500
     lastFixAt = now
     const r = onRoute(fix)
-    const target = r ? r.pos : fix
-    let want = r ? r.heading : null
-    if (want === null) {
+    const mv = moves.push(fix, now)
+    movingOwn = r ? walkingOwnWay(r, mv) : false
+    const target = r && !movingOwn ? r.pos : fix
+    let want = r ? (movingOwn ? (mv ? mv.heading : null) : r.heading) : null
+    if (r && movingOwn) {
+      lastMovedFrom = target
+    } else if (want === null) {
       // Off route: turn toward real movement only, never toward standing-still GPS noise.
       if (!lastMovedFrom) lastMovedFrom = target
       if (metersBetween(lastMovedFrom, target) > 6) { want = turf.bearing(turf.point(lastMovedFrom), turf.point(target)); lastMovedFrom = target }
@@ -174,6 +244,8 @@ export function createNavFollower(map, opts = {}) {
       lastMovedFrom = target
     }
     if (heading === null) heading = want ?? map.getBearing()
+    lastTarget = target
+    maybeRelock(now, target)
     anim = { from: shown || target, to: target, t0: now, dur, want }
     if (!raf) raf = requestAnimationFrame(tick)
   }

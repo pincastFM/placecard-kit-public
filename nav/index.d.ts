@@ -35,6 +35,15 @@ export interface NavFollowerOptions {
   dotStyle?: string
   /** the map's own walker layers to hide while following; default user-location-dot and user-location-glow */
   dotLayers?: NavDotLayer[]
+  /**
+   * follow again on its own (1.6.10): called once while isLocked() is false, when nobody has touched the map
+   * for relockMs and the walker has gone relockM since the last touch. Pass the page's Recenter. Unset: never.
+   */
+  onRelock?: () => void
+  /** ms without a touch before onRelock; default 8000 */
+  relockMs?: number
+  /** metres walked since the last touch before onRelock; default 10 */
+  relockM?: number
 }
 
 export interface NavFollower {
@@ -48,6 +57,36 @@ export interface NavFollower {
 }
 
 export function createNavFollower(map: any, opts?: NavFollowerOptions): NavFollower
+
+export interface MoveHeadingOptions {
+  /** metres of travel the answer is read over; default 15 */
+  minM?: number
+  /** oldest fix used, in ms; default 45000 */
+  maxAgeMs?: number
+  /** the fixes' path may be at most this many times the straight line; default 1.5 */
+  straightness?: number
+  /** fastest average pace that still counts as walking, m/s; default 3 */
+  maxSpeed?: number
+}
+
+export interface MoveHeading {
+  /** the walker's real direction (degrees, -180 to 180) over the last minM of travel, or null while they are not travelling */
+  heading: number
+  /** the older fix it was read from */
+  from: LngLatPair
+  /** the straight distance between the two fixes, in metres */
+  meters: number
+}
+
+export interface MoveHeadingTracker {
+  /** call on every real GPS fix with its time in ms (performance.now()) */
+  push(fix: LngLatPair, t: number): MoveHeading | null
+  reset(): void
+  readonly size: number
+}
+
+/** a walker's real direction from recent GPS fixes, for a page that turns the map while the follower is stopped */
+export function createMoveHeading(opts?: MoveHeadingOptions): MoveHeadingTracker
 
 export interface ArriveCameraOptions {
   /** the move's length in ms; 1100 unset (ARRIVE_MS) */
