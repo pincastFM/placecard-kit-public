@@ -7,4 +7,4 @@
 export { createNavFollower } from './navFollow.js'
 export { createMoveHeading } from './moveHeading.js'
 export { arriveCamera, ARRIVE_MS } from './arriveCamera.js'
-export const CONTRACT_VERSION = '1.6.9'
+export const CONTRACT_VERSION = '1.6.10'
