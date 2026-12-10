@@ -109,6 +109,11 @@ describe('isEmail and isPhone', () => {
 })
 
 describe('giftFields', () => {
+  it('takes null for the input and the options as it takes nothing (a server can pass a JSON null)', () => {
+    expect(giftFields(null).errors).toEqual({ from: 'required', to: 'required' })
+    expect(giftFields(null, null).ok).toBe(false)
+    expect(giftFields({ from: 'A', to: 'B' }, null).ok).toBe(true)
+  })
   const empty = { from: '', to: '', contact: '', email: '', phone: '', note: '' }
 
   it('needs From and To, by default', () => {

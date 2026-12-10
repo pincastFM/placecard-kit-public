@@ -44,7 +44,9 @@ export const isPhone = (s) => {
 // The fields as given, cleaned and checked. from and to are required, contact and note are optional; contact,
 // when given, is an email address or a phone number. Returns the clean values, which of email or phone the
 // contact is, and errors by field ({} when ok)
-export function giftFields(input = {}, { requireFrom = true, requireTo = true } = {}) {
+export function giftFields(input, options) {
+  input = input ?? {}
+  const { requireFrom = true, requireTo = true } = options ?? {}
   const from = cleanName(input.from)
   const to = cleanName(input.to)
   const contact = String(input.contact ?? '').replace(CONTROL, '').trim()
