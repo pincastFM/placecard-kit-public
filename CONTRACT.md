@@ -97,6 +97,7 @@ With no host, there are no head entries, the distance unit is `mi` for the page,
 | `moderation` | Framework-free ESM for your server: the moves and states, `createModeration`, `ntfyAlert`, with types. |
 | `registry` | Framework-free ESM with types: Placecard registry data mapped into the kit's cards and collections (below). Fetches nothing. |
 | `share` | Framework-free ESM with types: one-tap Share, the device's share sheet with a card's image as a file and a caption with its link (below). |
+| `gift` | Framework-free ESM with types: a walk given as a gift, the platform default every app uses. Its From, To, contact and note fields cleaned and checked (`giftFields`, with error codes), and the text message and email links that send it (below). Sends nothing. |
 | `sql/*` | `moderation.sql`, the moderation core's Postgres tables, as text. |
 
 Every JavaScript subpath exports `CONTRACT_VERSION`, and a kit test fails when any of them differs from `package.json`'s version.
@@ -170,6 +171,19 @@ What a walk app's stop card does around its turn, in the kit, each opt-in. A hos
 
 With a share that carries no file, the link's preview carries the image, so give the link a preview image.
 
+### The `gift` subpath
+
+`@pincast/placecard-kit/gift` is the platform default for a walk given as a gift, the same in every app: it cleans and checks the From, To, contact and note fields, and builds the text message and email links that send the gift to the person it's for. It's plain JavaScript with types and runs anywhere, on the page and on your server. Nothing in it is an app's to override: the limits, the cleaning, the checks and the links are the kit's. Your app supplies only its own words, and draws its own fields and buttons. The kit draws no field or button and sends nothing.
+
+- `giftFields(input, options?)` takes `{ from, to, contact, note }` as the person gave them and returns `{ from, to, contact, email, phone, note, errors, ok }`: each value cleaned, the contact again as `email` or as `phone` (the other one `''`), the errors by field, and `ok` when there are none. Run it on the page as the person fills the fields in, and again on your server before it keeps them: the same function on both sides, so the page and the server never disagree.
+  - From and To are required; the contact and the note are optional. A contact, when given, is an email address or a phone number. For a step that doesn't ask for a name, pass `{ requireFrom: false }` or `{ requireTo: false }`.
+  - `errors` holds one code per failing field: `required` (From or To left empty), `too_long` (longer than its limit once cleaned) or `not_contact` (a contact that is neither an email address nor a phone number). They are codes, not sentences: say each one in your own words, beside your own field. Your server can send the same `errors` back, for the page to say the same way.
+- `GIFT_LIMITS` is `{ name: 80, contact: 255, note: 600 }`, frozen: the longest From or To, contact and note once cleaned, counted as JavaScript counts a string's length. Size your fields and your columns to it.
+- `cleanName(s)` takes control characters out, makes each run of spaces and line breaks one space, and trims. `cleanNote(s)` keeps the note's line breaks, at most two in a row, and takes out control characters and each line's trailing spaces. `giftFields` runs both; call them yourself to show a value as it will be kept.
+- `isEmail(s)` and `isPhone(s)` read a contact. An email address is text, `@`, text, a dot and text, with no spaces. A phone number has at least seven digits, with spaces, dots, dashes, brackets and `+` allowed, and an email address is never one.
+- `smsHref(phone, body, nav?)` is a text message link with `body` filled in: `sms:<number>&body=` on Apple's devices, which `isApple(nav?)` tells (an iPhone, iPad or iPod, or Safari on a Mac), and `sms:<number>?body=` elsewhere. The number keeps only its digits and `+`, and is left out when `phone` isn't a phone number, so the person picks who it goes to. Set `location.href` to it inside the tap that sends, since a browser can refuse to open the messages app from anything but a tap. The phone opens its own messages app with the text ready, and the person sends it.
+- `mailHref(to, subject, body)` is `mailto:<address>?subject=&body=` with both filled in, the address left out when `to` isn't an email address. Give it to an `<a href>`: the tap opens the person's own mail app with the email ready.
+
 ## 4. What apps override, and what they never override
 
 **Apps override:** the data (`source`, and the `registry` options that map it), the time zone a card's dates print in (`tz`, section 2), the faces (the kit's, or their own by `base` or `component`), the theme tokens, the map, the labels, the links, the solver rules (`DayRules`), the arrival rules (`ArrivalRule`), what is offered (modes, groups, sorts, filters, starting widths), and the hand's store and key.
@@ -184,6 +198,7 @@ With a share that carries no file, the link's preview carries the image, so give
 - the card and hand shapes, and the record's shape
 - what a filter means (an app may hide a facet, never redefine it)
 - the `tt-` and `ttf-` class names (`TT_CLASSES`), and the 15 mechanics tokens (section 5)
+- a gift's limits, cleaning, checks and send links (the `gift` subpath, section 3): an app gives only its own words, and draws its own fields and buttons
 
 A new app keeps its own classes out of the `tt-` and `ttf-` namespaces. Conformance's `own` option lists any it already has there.
 
@@ -305,10 +320,10 @@ A plan is a plain object, the same for both solvers, with its keys in this order
 
 - **Fetch your data.** `source.load()` hands the table its collection, and the `registry` subpath maps data you fetched yourself. Three parts make requests, and only when your app uses them: the moderation components call your own endpoints (`TT_MOD_ENDPOINTS`, or your `request` function), `ntfyAlert` posts to ntfy when your server calls it with a topic, and `share`'s `fileFrom` fetches the image address your app passes it.
 - **Hold a key or sign anyone in.** The person, their session and every key stay with your app. A call that needs a key goes through your server. The transit router is yours too: the kit builds the OpenTripPlanner query and reads its answer, and your server sends it, with its own base URL and secret.
-- **Write to the page on its own.** Fonts, `<html>` attributes and the page lock go through the host hooks. The share sheet opens only when your app calls `shareInTap`, and the clipboard is written only when your app passes `onCopy` or calls `copyInTap`.
+- **Write to the page on its own.** Fonts, `<html>` attributes and the page lock go through the host hooks. The share sheet opens only when your app calls `shareInTap`, and the clipboard is written only when your app passes `onCopy` or calls `copyInTap`. A gift's text message or email opens only when your app sets `location.href` to `smsHref` or the person taps your `mailHref` link, and the person sends it.
 - **Read a plan's `ext`**, or any field an app keeps for itself.
 - **Refuse an arrival.** `arrival` returns verdicts. It never refuses, throws, stores or fetches; what a verdict does is the app's call.
-- **Bring a server framework or a database driver.** The `moderation` core takes your database client, does no sign-in and never reads your content tables.
+- **Bring a server framework or a database driver.** The `moderation` core takes your database client, does no sign-in and never reads your content tables. `gift`'s `giftFields` checks a gift on your server and keeps nothing: your server stores it.
 
 ## 10. Versions
 

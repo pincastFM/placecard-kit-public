@@ -10,7 +10,7 @@ npm install @pincast/placecard-kit
 
 - The one peer is `vue` `>=3.3.4 <4`.
 - The Vue parts ship as `.vue` source files, so your build needs a Vue compiler: Vite with `@vitejs/plugin-vue`, or Nuxt.
-- `core`, `planner`, `arrival`, `moderation`, `registry` and `share` have no Vue in them, so they run in Node as well.
+- `core`, `planner`, `arrival`, `moderation`, `registry`, `share` and `gift` have no Vue in them, so they run in Node as well.
 
 ## Quickstart
 
@@ -69,6 +69,7 @@ Two things stay with your app:
 | `@pincast/placecard-kit/moderation` | A moderation core for your server: reports, the review queue, the moves between states. |
 | `@pincast/placecard-kit/registry` | Placecard registry data as the kit's cards: one registry row, a whole `/me/cards` response, or your app's own set with one person's collects, mapped into a collection that `source.load()` can return. You fetch the data, and it maps it. |
 | `@pincast/placecard-kit/share` | One tap opens the phone's own share sheet with a card's image as a file and a caption that ends with its link: `fileFrom` fetches the image when the card opens, `shareInTap` opens the sheet inside the tap, `canShareFiles` says whether the browser takes a file, `captionWithLink` adds the link, `nameForType` names the file by the image's type, `copyInTap` copies the caption for apps that drop it (also through `shareInTap`'s `onCopy`). |
+| `@pincast/placecard-kit/gift` | A walk given as a gift, the same in every app: `giftFields` cleans and checks the From, To, contact and note fields on the page and again on your server, with error codes your app says in its own words; `smsHref` and `mailHref` build the text message and email links that send it; `GIFT_LIMITS` sizes the fields. The kit draws no field or button and sends nothing. |
 | `@pincast/placecard-kit/sql/*` | `moderation.sql`, the moderation core's Postgres tables, as text. |
 
 Every subpath exports `CONTRACT_VERSION`.

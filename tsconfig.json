@@ -16,6 +16,6 @@
       "@pincast/placecard-kit/arrival": ["./arrival/index.ts"]
     }
   },
-  "include": ["contract/**/*.ts", "planner/**/*.ts", "arrival/**/*.ts", "core/**/*.d.ts", "nav/**/*.d.ts", "vue/**/*.d.ts", "conformance/**/*.d.ts", "moderation/**/*.d.ts", "registry/**/*.d.ts", "share/**/*.d.ts", "test/types/**/*.ts"],
+  "include": ["contract/**/*.ts", "planner/**/*.ts", "arrival/**/*.ts", "core/**/*.d.ts", "nav/**/*.d.ts", "vue/**/*.d.ts", "conformance/**/*.d.ts", "moderation/**/*.d.ts", "registry/**/*.d.ts", "share/**/*.d.ts", "gift/**/*.d.ts", "test/types/**/*.ts"],
   "exclude": ["node_modules", "**/.pinned/**"]
 }

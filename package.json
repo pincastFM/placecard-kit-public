@@ -37,6 +37,7 @@
     "moderation",
     "registry",
     "share",
+    "gift",
     "sql",
     "dist"
   ],
@@ -81,6 +82,10 @@
     "./share": {
       "types": "./share/index.d.ts",
       "import": "./share/index.js"
+    },
+    "./gift": {
+      "types": "./gift/index.d.ts",
+      "import": "./gift/index.js"
     },
     "./sql/*": "./sql/*",
     "./package.json": "./package.json"
