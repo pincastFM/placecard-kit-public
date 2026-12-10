@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report it privately, through GitHub: open the repo's **Security** tab and choose **Report a vulnerability**, or go straight to https://github.com/pincastFM/placecard-kit-public/security/advisories/new. Only the maintainers see what you send.
+Pincast's security page sets the rules for every part of Pincast, this kit included: https://pincast.fm/security. Report it by email to support@pincast.fm with "Security" in the subject line, or privately through GitHub: open the repo's **Security** tab and choose **Report a vulnerability**, or go straight to https://github.com/pincastFM/placecard-kit-public/security/advisories/new. Only the maintainers see what you send.
 
 A public issue or pull request shows the problem to everyone before there's a fix, so please keep it to the private report. It helps to include:
 
@@ -10,7 +10,7 @@ A public issue or pull request shows the problem to everyone before there's a fi
 - the subpath, and the function or component involved
 - the steps or a small example that shows it, and what it lets someone do
 
-We'll confirm we have it, work on the fix with you in the private advisory, and credit you when the fix ships, unless you'd rather we didn't.
+We'll confirm we have it, tell you when the fix ships, and credit you by name only if you want us to.
 
 ## Supported versions
 
