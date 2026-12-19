@@ -55,6 +55,12 @@ export interface TtCoreCard {
   dateStamp?: boolean | null
   /** 1.2.0: true, a Treehopper face prints the credit as given ("Photo: alias"); unset, without a leading "Photo:" */
   creditAsGiven?: boolean | null
+  /** 1.23.0, the timeline back: 'timeline' gives the card no narration and its back draws `timeline`; anything
+   *  else, or unset, is the back as before */
+  backMode?: 'timeline' | string | null
+  /** 1.23.0: the timeline back's dated lines, oldest first ({ when: '1903', text }); drawn only with backMode
+   *  'timeline' (core ttTimeline cleans them: at most 8, both fields required) */
+  timeline?: readonly { when?: string | number | null; text?: string | null }[] | null
   /** one level under the card (ttNest) */
   children?: readonly TtCoreCard[] | null
   childTotal?: number | string | null

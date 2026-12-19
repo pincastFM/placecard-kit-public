@@ -9,7 +9,7 @@ export declare const TT_PC_FONTS: string
 
 export type TtIconName =
   | 'calendar' | 'timer' | 'layers' | 'ruler' | 'landmark' | 'orbit' | 'users' | 'cherry' | 'donut' | 'store'
-  | 'map-pin' | 'dot' | 'lightbulb' | 'info' | 'tree' | 'tree-mark'
+  | 'map-pin' | 'dot' | 'lightbulb' | 'info' | 'tree' | 'tree-mark' | 'history'
 /** SVG inner nodes, 24 by 24 */
 export declare const TT_ICON: Record<TtIconName, string>
 export declare const TT_STAT_ICONS: Record<string, TtIconName>
@@ -129,3 +129,13 @@ export declare function ttStudioName(title: unknown): TtStudioName
 export declare function ttLockBars(text: unknown, max?: number): number[]
 /** 1.4.0: a locked stat value's bar width, in board units */
 export declare function ttLockValue(v: unknown): number
+
+/** 1.23.0, the timeline back: one dated line */
+export interface TtTimelineRow { when: string; text: string }
+/** 1.23.0: the timeline's limits (rows 8, when 24 characters, text 280) */
+export declare const TT_TIMELINE_LIMITS: Readonly<{ rows: number; when: number; text: number }>
+/** 1.23.0: the rows a back draws: [] unless card.backMode is 'timeline'; each row cleaned (ttClean) and cut to the
+ *  limits, both when and text required, at most 8 */
+export declare function ttTimeline(card: Pick<TtCoreCard, 'backMode' | 'timeline'> | null | undefined): TtTimelineRow[]
+/** 1.23.0: false on a timeline card (it carries no narration), and for no card */
+export declare function ttNarrated(card: Pick<TtCoreCard, 'backMode'> | null | undefined): boolean

@@ -162,6 +162,7 @@
             <span v-for="(w, i) in pc.bars" :key="i" class="ttf-pc-bar" :style="{ '--pc-w': pc.cqi(w) }" />
             <span class="ttf-pc-lock"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span class="ttf-pc-k">{{ pc.lockWord }}</span><span v-if="pc.dist" class="ttf-pc-away"><b>{{ pc.dist }}</b> {{ pc.awayWord }}</span></span>
           </span>
+          <span v-for="x in (tl.length && (t.held || t.open) ? [1] : [])" :key="x" class="ttf-bk-tl"><span v-for="w in (tlWord ? [tlWord] : [])" :key="w" class="ttf-bk-tl-h"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON.history" /><span class="ttf-inl">{{ w }}</span></span><span class="ttf-bk-tl-list" role="list"><span v-for="(e, i) in tl" :key="i" class="ttf-bk-tl-row" role="listitem"><span class="ttf-bk-tl-when">{{ e.when }}</span><span class="ttf-bk-tl-text">{{ e.text }}</span></span></span></span>
           <a v-if="crHref && pc.credit" class="ttf-bk-credit" :href="crHref" target="_blank" rel="noopener">{{ pc.credit }}</a>
           <span v-else-if="pc.credit" class="ttf-bk-credit">{{ pc.credit }}</span>
           <span v-if="pc.inset || $slots.inset" class="ttf-pc-inset">
@@ -197,6 +198,7 @@
             <span v-else-if="L.base === 'destination'" class="ttf-bk-text"><span class="ttf-lead"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON.info" />About</span>{{ t.text }}</span>
             <span v-else class="ttf-bk-text"><span class="ttf-lead"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON.lightbulb" /></span>{{ t.text }}</span>
           </template>
+          <span v-for="x in (tl.length ? [1] : [])" :key="x" class="ttf-bk-tl"><span v-for="w in (tlWord ? [tlWord] : [])" :key="w" class="ttf-bk-tl-h"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON.history" /><span class="ttf-inl">{{ w }}</span></span><span class="ttf-bk-tl-list" role="list"><span v-for="(e, i) in tl" :key="i" class="ttf-bk-tl-row" role="listitem"><span class="ttf-bk-tl-when">{{ e.when }}</span><span class="ttf-bk-tl-text">{{ e.text }}</span></span></span></span>
           <span v-if="t.gotLine && t.held" class="ttf-bk-got"><span class="ttf-dot" aria-hidden="true" /><span class="ttf-inl">{{ t.got }}</span></span>
           <span v-else-if="t.gotLine" class="ttf-bk-got is-not"><span class="ttf-dot" aria-hidden="true" /><span class="ttf-inl">Not collected</span></span>
           <a v-if="crHref && t.credit" class="ttf-bk-credit" :href="crHref" target="_blank" rel="noopener"><b v-for="w in (t.photoWord ? [t.photoWord] : [])" :key="w">{{ w }}</b>{{ t.photoWord ? ' · ' + t.credit : t.credit }}</a>
@@ -284,7 +286,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, useSlot
 import {
   TT_FACE_FONTS, TT_ICON, TT_KEYSTONE, TT_PC_FONTS, TT_TH_FONTS, ttClean, ttCollector, ttFaceClass, ttFaceCredit, ttFmtDate,
   ttLockBars, ttLockValue, ttLook, ttFaceBase, ttFaceComponent, ttFaceOf, ttFurniture, ttImgFocus, ttNumberLabel, ttPad2, ttPips,
-  ttPrintOn, ttStamp, ttStampDateLong, ttStatIcon, ttStudioName,
+  ttPrintOn, ttStamp, ttStampDateLong, ttStatIcon, ttStudioName, ttTimeline,
 } from '../core/face.js'
 import { ttHead } from './host.js'
 
@@ -370,6 +372,10 @@ const vars = computed(() => {
 const word = (k, d) => (props.labels && props.labels[k] != null ? props.labels[k] : d)
 // 1.2.0: a Treehopper back's story heading, labels.story ("Species story"); empty, no heading
 const storyWord = computed(() => word('story', 'Species story'))
+// 1.23.0: the timeline back's rows (core ttTimeline: [] unless card.backMode is 'timeline') and its heading,
+// labels.timeline ("Timeline"); empty, no heading
+const tl = computed(() => ttTimeline(props.card))
+const tlWord = computed(() => ttClean(word('timeline', 'Timeline')))
 
 // Every text the template prints, cleaned once (no em or en dash reaches a face)
 const t = computed(() => {

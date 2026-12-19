@@ -5,6 +5,11 @@
  * K123_WRITE=1, before the timeline back existed. Each scene is checked three ways: as written, with `timeline` rows and
  * no `backMode` (rows alone draw nothing), and with `backMode: 'timeline'` and no rows (the mode alone draws nothing).
  * The new behavior is k123.test.js.
+ *
+ * Server markup: an empty v-for prints Vue's empty fragment marker `<!--[--><!--]-->` where the timeline would sit (the
+ * DOM gets only empty text anchors, so mounted markup stays byte for byte). No template conditional prints nothing in
+ * SSR, so the SSR check drops every empty fragment marker from both sides and compares the rest byte for byte, and
+ * checks that the new output has exactly one more marker per back drawn (a TtCard back renders its front too).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -44,6 +49,9 @@ const MORE = {
 const ALL = { ...SCENES, ...MORE }
 const ownData = () => { const d = DATA(); d.faces = { walkstop: { base: 'stop' } }; return d }
 
+const EMPTY = /<!--\[--><!--\]-->/g
+const bare = s => s.replace(EMPTY, '')
+const marks = s => (s.match(EMPTY) || []).length
 function draw(name, extra) {
   const [kind, card, props] = ALL[name]
   const c = { ...card, ...extra }
@@ -77,14 +85,17 @@ describe('kit 1.23.0: a card without the timeline back renders 1.22.0 markup byt
       const gold = readFileSync(file, 'utf8')
       const sgold = readFileSync(sfile, 'utf8')
       expect(out).toBe(gold)
-      expect(sout).toBe(sgold)
+      expect(bare(sout)).toBe(bare(sgold))
+      // one marker per generic or Studio back in the output (0 for a front, or an own face that draws its own back)
+      const backs = (sout.match(/class="ttf-bk-body"/g) || []).length
+      expect(marks(sout) - marks(sgold)).toBe(backs)
       // rows alone, and the mode alone, draw nothing
       expect(draw(name, { timeline: ROWS })).toBe(gold)
       expect(draw(name, { backMode: 'timeline' })).toBe(gold)
       expect(draw(name, { backMode: 'timeline', timeline: [] })).toBe(gold)
       expect(draw(name, { backMode: 'story', timeline: ROWS })).toBe(gold)
-      expect(await ssr(name, { timeline: ROWS })).toBe(sgold)
-      expect(await ssr(name, { backMode: 'timeline' })).toBe(sgold)
+      expect(await ssr(name, { timeline: ROWS })).toBe(sout)
+      expect(await ssr(name, { backMode: 'timeline' })).toBe(sout)
     })
   }
 })

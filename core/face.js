@@ -33,6 +33,8 @@ export const TT_ICON = {
   dot: '<circle cx="12.1" cy="12.1" r="1"/>',
   lightbulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  // 1.23.0: the timeline back's head (lucide History, the glyph LLStopCardBack's timeline uses)
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
   tree: '<path d="M8 19a4 4 0 0 1-2.24-7.32A3.5 3.5 0 0 1 9 6.03V6a3 3 0 1 1 6 0v.04a3.5 3.5 0 0 1 3.24 5.65A4 4 0 0 1 16 19Z"/><path d="M12 19v3"/>',
   // not lucide: the approved design's tree mark on a Treehopper tree card's tile
   'tree-mark': '<path d="M12 21v-6"/><path d="M12 3 6 12h3l-3 4h12l-3-4h3z"/>',
@@ -493,3 +495,26 @@ export function ttLockBars(text, max = 8) {
 }
 // (the 900 advances stand in for the board's 700, a little wider)
 export const ttLockValue = v => +Math.min(150, Math.max(40, pcW100(ttClean(v).toUpperCase()) * 14 / 100)).toFixed(2)
+
+// 1.23.0, the timeline back (a platform default: any card may carry it). card.backMode === 'timeline' turns it on: the
+// card has no narration (ttNarrated is false) and its back draws card.timeline, a short list of dated lines, oldest
+// first as written. The rows are cleaned as NYID's llCardModel cardTimeline cleans them, through ttClean as every
+// face word is: a row needs both a `when` (a string or a number: a year, '1890s', '1931 to 1933') and its `text`;
+// anything else is dropped; at most 8 rows. Without backMode 'timeline' the rows draw nothing.
+export const TT_TIMELINE_LIMITS = Object.freeze({ rows: 8, when: 24, text: 280 })
+const tlCut = (v, n) => ttClean(v).slice(0, n).trim()
+export function ttTimeline(card) {
+  if (!card || card.backMode !== 'timeline' || !Array.isArray(card.timeline)) return []
+  const L = TT_TIMELINE_LIMITS
+  const out = []
+  for (const e of card.timeline) {
+    if (out.length >= L.rows) break
+    const w = e && (typeof e.when === 'string' || typeof e.when === 'number') ? tlCut(e.when, L.when) : ''
+    const x = e && typeof e.text === 'string' ? tlCut(e.text, L.text) : ''
+    if (w && x) out.push({ when: w, text: x })
+  }
+  return out
+}
+// 1.23.0: whether a card carries narration (its story audio). A timeline card never does; the host passes its
+// story to useTtStory only when this is true.
+export const ttNarrated = (card) => !!card && card.backMode !== 'timeline'
