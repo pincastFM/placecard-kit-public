@@ -3,8 +3,8 @@
 import {
   CONTRACT_VERSION, TT_CARDROOM_THEME, TT_ICON, TT_FACES, clock, crBar, crHead, handAdd, handToggle, safeLocal,
   _resetSafeStorageMemory, ttFilter, ttGroup, ttSort, ttRow, ttNest, ttLook, ttStamp, ttFaceCredit, ttCheckConfig, wall,
-  ttDayIn, ttTzOk, ttFmtDate, ttStampDateLong,
-  type TtCoreCard, type TtGroup, type HandEntry,
+  ttDayIn, ttTzOk, ttFmtDate, ttStampDateLong, ttFeelOn, ttPrint, ttTurn, ttTurnTransform,
+  type TtCoreCard, type TtGroup, type HandEntry, type TtTurn,
 } from '@pincast/placecard-kit/core'
 import {
   TT_MOD_LABELS, TtModRequestError, ttModCall, ttModRequest, ttModWords, type TtModWords,
@@ -86,3 +86,17 @@ void ttModCall({ endpoints: { report: '/x' } }, 'queue', { tab: 'waiting', limit
 is<number>(new TtModRequestError(429, 'limit').status)
 void store
 void barOf
+
+// 1.24.0, the card feel: ttFeelOn, the light option, ttTurn
+is<boolean>(ttFeelOn({ id: 'vt:a', face: 'stop', feel: true }, { faces: { stop: { feel: false } } }))
+is<() => void>(ttPrint({ light: 'finger' }))
+is<() => void>(ttPrint({ light: 'phone', tilt: false }))
+// @ts-expect-error light is 'phone', 'finger' or a boolean
+ttPrint({ light: 'tilt' })
+declare const cardEl: HTMLElement
+const turn: TtTurn = ttTurn({ el: cardEl, side: 'back', readBack: () => 'all', change: (s) => is<'front' | 'back'>(s) })
+is<boolean>(turn.flip())
+is<'front' | 'back'>(turn.side())
+is<string>(ttTurnTransform(18))
+// @ts-expect-error ttTurn needs the element that turns
+ttTurn({ side: 'front' })

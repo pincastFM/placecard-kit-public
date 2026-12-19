@@ -383,21 +383,23 @@ html[data-tt-locked]{overflow:hidden}
    and the stock's edge turn in the wrap's perspective: while it flips (is-lifted) the 4 px edge (--pc-stock-t) stands
    at each side, a paper core between two cut lines. Under the finger
    tilt (data-tt-tilt) the face leans in the same perspective and rises a little toward the eye; its front takes the
-   whole touch */
-.tt-st-wrap:has(> .tt-st-card > .ttf[data-print]){transition:filter 180ms ease-out;
+   whole touch. 1.24.0: the wrap's shadow, its spread and the card's 3D key on a face that prints or feels (the stock's
+   edge and the press both need them); the stock's edge stays the print's (data-print); the press is the feel's
+   (data-feel, core ttFeelOn). Every face that prints feels unless told otherwise, so nothing moves */
+.tt-st-wrap:has(> .tt-st-card > .ttf:is([data-print],[data-feel])){transition:filter 180ms ease-out;
   filter:var(--pc-rest, drop-shadow(0 18px 36px rgba(0,0,0,.55)) drop-shadow(0 2px 2px rgba(0,0,0,.5)))}
-.tt-st-wrap:has(> .tt-st-card:is(.is-lifted,[data-tt-held]) > .ttf[data-print]){filter:var(--pc-lift, drop-shadow(0 30px 52px rgba(0,0,0,.55)) drop-shadow(0 4px 6px rgba(0,0,0,.45)))}
-.tt-st-card:has(> .ttf[data-print]){border-radius:4px;filter:none;transform-style:preserve-3d}
+.tt-st-wrap:has(> .tt-st-card:is(.is-lifted,[data-tt-held]) > .ttf:is([data-print],[data-feel])){filter:var(--pc-lift, drop-shadow(0 30px 52px rgba(0,0,0,.55)) drop-shadow(0 4px 6px rgba(0,0,0,.45)))}
+.tt-st-card:has(> .ttf:is([data-print],[data-feel])){border-radius:4px;filter:none;transform-style:preserve-3d}
 .tt-st-card.is-lifted:has(> .ttf[data-print])::before,.tt-st-card.is-lifted:has(> .ttf[data-print])::after{
   content:"";position:absolute;top:1px;bottom:1px;width:var(--pc-stock-t, 4px);transform:rotateY(90deg);pointer-events:none;
   --st-l:var(--edge-line, var(--thf-frame, rgba(40,30,20,.5)));
   background:linear-gradient(90deg, var(--st-l) 0 1px, var(--edge-core, #DCD4C2) 1px calc(100% - 1px), var(--st-l) calc(100% - 1px))}
 .tt-st-card.is-lifted:has(> .ttf[data-print])::before{left:calc(var(--pc-stock-t, 4px) / -2)}
 .tt-st-card.is-lifted:has(> .ttf[data-print])::after{right:calc(var(--pc-stock-t, 4px) / -2)}
-[data-tt-tilt] .tt-st-card > .ttf[data-print]{transition:translate 180ms ease-out}
-[data-tt-tilt] .tt-st-card[data-tt-held] > .ttf[data-print]:not(.is-under){translate:0 0 24px}
-[data-tt-tilt] .tt-st-card > .ttf-front[data-print]{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-@media (prefers-reduced-motion:reduce){ [data-tt-tilt] .tt-st-card > .ttf[data-print]{transition:none} }
+[data-tt-tilt] .tt-st-card > .ttf[data-feel]{transition:translate 180ms ease-out}
+[data-tt-tilt] .tt-st-card[data-tt-held] > .ttf[data-feel]:not(.is-under){translate:0 0 24px}
+[data-tt-tilt] .tt-st-card > .ttf-front[data-feel]{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (prefers-reduced-motion:reduce){ [data-tt-tilt] .tt-st-card > .ttf[data-feel]{transition:none} }
 .tt-st-card > .ttf{width:100%}
 .tt-st-card > .ttf + .ttf{position:absolute;left:0;top:0}
 .tt-st-card .ttf-back .ttf-bk-body{touch-action:pan-y}

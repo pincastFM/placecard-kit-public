@@ -2,16 +2,21 @@
 /**
  * Kit 1.24.0, the card feel: goldens of every kit face (stop, destination with a photo and typographic, Treehopper,
  * Studio), both sides, print on and off, as TtFace alone and inside TtCard. test/golden/k124/*.html were written by
- * these scenes on the kit at 1.23.0 (9eabcda) with K124_WRITE=1, before the feel existed: the mounted markup (the
+ * these scenes on the kit at 1.23.0 (9eabcda) with K124_WRITE=1 (the writer is in f637d27's copy of this file, removed
+ * since, so the fixtures stay 1.23.0's), before the feel existed: the mounted markup (the
  * class list as the page holds it) and the server markup (Vue's renderToString, as k123gold.test.js renders it).
  * Each face is drawn as its default (card.print unset) and turned the other way (card.print set), so every face is
  * held both printing and not.
+ *
+ * The one difference allowed from 1.23.0: data-feel on a face root that prints (core ttFeelOn, whose default in 1.24.0
+ * is ttPrintOn). The check drops that attribute from the new output and compares the rest byte for byte, then checks
+ * that every tag carries data-feel exactly when it carries data-print.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { TtFace, TtCard, setTtHost } from '../../vue/index.js'
 import { DATA, STOP, DEST, TH, PC, IMG } from './dynScenes.js'
@@ -60,6 +65,9 @@ async function ssr(name) {
 const roots = s => (s.match(/<div class="ttf [^"]*"[^>]*>/g) || [])
 // an attribute with no value: the server prints it bare (data-print), the page as data-print=""
 const has = (tag, a) => new RegExp(`\\s${a}(?:=""|(?=[\\s>]))`).test(tag)
+const FEEL = /\sdata-feel(?:=""|(?=[\s>]))/g
+const unfelt = s => s.replace(FEEL, '')
+const tags = s => s.match(/<[a-z][^>]*>/g) || []
 
 describe('kit 1.24.0 goldens: every kit face, both sides, print on and off, from 1.23.0', () => {
   it('covers 5 faces, 2 sides, print on and off, alone and in TtCard', () => {
@@ -71,16 +79,18 @@ describe('kit 1.24.0 goldens: every kit face, both sides, print on and off, from
       const sfile = resolve(GOLD, `${name}.ssr.html`)
       const out = draw(name)
       const sout = await ssr(name)
-      if (process.env.K124_WRITE) {
-        mkdirSync(GOLD, { recursive: true })
-        writeFileSync(file, out)
-        writeFileSync(sfile, sout)
-      }
       expect(existsSync(file)).toBe(true)
-      expect(out).toBe(readFileSync(file, 'utf8'))
-      expect(sout).toBe(readFileSync(sfile, 'utf8'))
-      // the scene prints as named: every face root carries data-print, or none does
       const prints = ALL[name][3]
+      const gold = readFileSync(file, 'utf8')
+      const sgold = readFileSync(sfile, 'utf8')
+      expect(gold).not.toMatch(FEEL)
+      expect(sgold).not.toMatch(FEEL)
+      expect(unfelt(out)).toBe(gold)
+      expect(unfelt(sout)).toBe(sgold)
+      // data-feel exactly where data-print is, on the page and from the server
+      for (const t of [...tags(out), ...tags(sout)]) expect([t, has(t, 'data-feel')]).toEqual([t, has(t, 'data-print')])
+      expect((out.match(FEEL) || []).length).toBe(prints ? roots(out).length : 0)
+      // the scene prints as named: every face root carries data-print, or none does
       const r = roots(sout)
       expect(r.length).toBe(ALL[name][0] === 'card' ? 2 : 1)
       for (const t of r) expect(has(t, 'data-print')).toBe(prints)

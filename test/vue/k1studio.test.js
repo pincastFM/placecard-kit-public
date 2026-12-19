@@ -19,6 +19,7 @@ import {
   ttStampDateLong, ttStudioName,
 } from '../../core/face.js'
 import { TT_CLASSES } from '../../core/index.js'
+import { asOf123 } from './asOf123.js'
 
 window.matchMedia = q => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })
 Element.prototype.getAnimations = function () { return [] }
@@ -369,7 +370,8 @@ describe('the Studio face\'s fonts', () => {
 })
 
 // Goldens: the face's markup, front and back, held and locked
-const html = (card, props) => { const w = mountFace(card, props); const s = w.html(); w.unmount(); return s }
+// 1.24.0: data-feel on a face root that prints, dropped after its rule is checked (asOf123.js)
+const html = (card, props) => { const w = mountFace(card, props); const s = asOf123(w.html()); w.unmount(); return s }
 const SCENES = {
   'front-held': () => html(DUFFY()),
   'front-locked': () => html(NOT(DUFFY())),

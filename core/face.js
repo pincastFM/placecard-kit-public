@@ -329,6 +329,16 @@ export function ttPrintOn(card, data) {
   const base = ttFaceBase(face, data)
   return base === 'treehopper' || base === 'studio' || c.app === 'studio'
 }
+// 1.24.0, the card feel: where the light and the press land (data-feel on a face root), apart from the stock's look
+// (data-print). card.feel (a boolean) wins; then the face entry's `feel`; else the default, which in 1.24.0 is
+// ttPrintOn, so every card feels exactly where it printed in 1.23.0.
+export function ttFeelOn(card, data) {
+  const c = card || {}
+  if (typeof c.feel === 'boolean') return c.feel
+  const f = ttFaceEntry(ttFaceOf(c, data), data)
+  if (f && typeof f.feel === 'boolean') return f.feel
+  return ttPrintOn(card, data)
+}
 // The collector number against the set, { n, of }: "NNN/of", n padded to of's digits ("007/612"); n alone without of.
 // The host computes n (Treehopper's: alphabetical by common name of the 612, punctuation and case ignored).
 // 1.4.0: `pad` pads both numbers to at least that many digits; the Studio face's is 3 ("003/005"). Unset, as

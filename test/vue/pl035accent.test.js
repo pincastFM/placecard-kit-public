@@ -16,6 +16,7 @@ import { resolve } from 'path'
 import { TtFace, setTtHost } from '../../vue/index.js'
 import { TT_STUDIO_WL_MIN, ttContrast, ttHex, ttLook, ttMix, ttStudioAccent } from '../../core/face.js'
 import * as core from '../../core/index.js'
+import { asOf123 } from './asOf123.js'
 
 window.matchMedia = q => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })
 Element.prototype.getAnimations = function () { return [] }
@@ -44,7 +45,8 @@ const DATA = () => ({
   rarities: { place: ['Common', 'Uncommon', 'Rare'] },
 })
 const mountFace = (card, props = {}) => mount(TtFace, { props: { card, data: DATA(), fonts: false, copyright: '© 2026 Placecard', ...props } })
-const html = (card, props) => { const w = mountFace(card, props); const s = w.html(); w.unmount(); return s }
+// 1.24.0: data-feel on a face root that prints, dropped after its rule is checked (asOf123.js)
+const html = (card, props) => { const w = mountFace(card, props); const s = asOf123(w.html()); w.unmount(); return s }
 const K1 = resolve(__dirname, 'goldens/k1')
 const k1 = name => readFileSync(resolve(K1, `${name}.html`), 'utf8')
 const SRC = readFileSync(resolve(__dirname, '../../vue/TtFace.vue'), 'utf8')

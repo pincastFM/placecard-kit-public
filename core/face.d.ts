@@ -108,6 +108,9 @@ type FaceData = { sets?: readonly TtCoreSet[]; faces?: Record<string, TtFaceEntr
 /** card.print, else the face entry's print, else on for the Treehopper and Studio faces (and a host's face either
  *  draws, 1.6.0) and the Studio app */
 export declare function ttPrintOn(card: TtCoreCard | null | undefined, data?: FaceData): boolean
+/** 1.24.0, the card feel (data-feel: where the light and the press land): card.feel, else the face entry's feel, else
+ *  ttPrintOn */
+export declare function ttFeelOn(card: TtCoreCard | null | undefined, data?: FaceData): boolean
 /** "007/612"; n alone without of; '' without a whole n from 1 */
 /** 1.4.0: `pad` pads both numbers to at least that many digits (the Studio face's 3, "003/005") */
 export declare function ttCollector(col: { n?: unknown; of?: unknown } | null | undefined, pad?: number): string

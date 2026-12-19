@@ -2,6 +2,7 @@
 // with a photo and without, held and missing, front and back, alone (TtFace, as a table draws it, and with appLink, as
 // TtStage does) and in a TtCard. test/vue/goldens/dyn/*.html were written from these scenes by 1.6.5's TtFace and
 // TtCard (the kit at a04faeb), and 1.17.0's draw them byte for byte; the tests in test/vue/dyn*.test.js read them.
+import { asOf123 } from './asOf123.js'
 export const IMG = 'https://example.org/filson.jpg'
 export const DATA = () => ({
   apps: [
@@ -59,7 +60,8 @@ export function draw(name, { mount, TtFace, TtCard }, extra = {}) {
   const w = kind === 'face'
     ? mount(TtFace, { props: { card: c, data: DATA(), fonts: false, ...props, ...(extra.face || {}) } })
     : mount(TtCard, { props: { card: c, data: DATA(), fonts: false, ...props, ...(extra.cardProps || {}) } })
-  const s = w.html()
+  // 1.24.0: data-feel on a face root that prints, dropped after its rule is checked (asOf123.js)
+  const s = asOf123(w.html())
   w.unmount()
   return s
 }

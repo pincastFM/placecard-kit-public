@@ -11,6 +11,7 @@ import { nextTick } from 'vue'
 import { readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { resolve } from 'path'
 import { TtFace, TtTable, TtPath, setTtHost, ttLock } from '../../vue/index.js'
+import { asOf123 } from './asOf123.js'
 
 window.matchMedia = q => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })
 Element.prototype.getAnimations = function () { return [] }
@@ -33,7 +34,8 @@ const settle = async () => {
   }
   await flushPromises()
 }
-const markup = html => html.replace(/(<input\b[^>]*?) value="[^"]*"/g, '$1')
+// 1.24.0: data-feel on a face root that prints, dropped after its rule is checked (asOf123.js)
+const markup = html => asOf123(html).replace(/(<input\b[^>]*?) value="[^"]*"/g, '$1')
 
 // ── card.backFade: faces whose back has a text area
 const FDATA = {

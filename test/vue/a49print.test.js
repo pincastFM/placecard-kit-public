@@ -288,7 +288,7 @@ describe('TtTable', () => {
 
 describe('core/print.js', () => {
   const dom = () => {
-    document.body.innerHTML = '<div id="root"><div class="tt-st-card"><div class="ttf ttf-front" data-print=""><button class="ctl">x</button><span class="ttf-bk-body">t</span><span class="art">a</span></div></div>' +
+    document.body.innerHTML = '<div id="root"><div class="tt-st-card"><div class="ttf ttf-front" data-print="" data-feel=""><button class="ctl">x</button><span class="ttf-bk-body">t</span><span class="art">a</span></div></div>' +
       '<div class="ttf ttf-front plain"><span class="art2">b</span></div></div><button id="out">out</button>'
     const root = document.getElementById('root')
     const f = root.querySelector('.ttf[data-print]')

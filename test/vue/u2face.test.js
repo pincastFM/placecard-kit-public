@@ -14,6 +14,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { resolve } from 'path'
 import { TtFace, TtCard, TtTable, setTtHost, ttLock } from '../../vue/index.js'
 import { TT_TH_FONTS, ttFaceCredit, ttFurniture, ttStamp } from '../../core/index.js'
+import { asOf123 } from './asOf123.js'
 
 window.matchMedia = q => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })
 Element.prototype.getAnimations = function () { return [] }
@@ -52,7 +53,8 @@ const STOP = (o = {}) => ({
 })
 const WALK = { sets: [{ id: 'walk-1', app: 'verythere', name: 'Old Town', short: 'OLD TOWN' }], rarities: {} }
 
-const markup = html => html.replace(/(<input\b[^>]*?) value="[^"]*"/g, '$1')
+// 1.24.0: data-feel on a face root that prints, dropped after its rule is checked (asOf123.js)
+const markup = html => asOf123(html).replace(/(<input\b[^>]*?) value="[^"]*"/g, '$1')
 const faceW = (card, o = {}) => mount(TtFace, { props: { card, data: card.app === 'verythere' ? WALK : DATA, fonts: false, ...o.props }, slots: o.slots })
 const face = (card, o) => faceW(card, o).element
 const txt = (el, sel) => { const e = el.querySelector(sel); return e ? e.textContent : null }

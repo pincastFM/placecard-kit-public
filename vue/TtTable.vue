@@ -195,7 +195,8 @@
  * The shared card: a card that prints (core ttPrintOn) has data-print on its cell and
  * stack too (the tile's shadow, cardroom.css). Prop print (false; true, or { light, tilt }) runs core/print.js's
  * ttPrint on the table's root from mount to unmount: the light that follows the phone and the finger tilt on the
- * open card. labels.copyright: the print foot's copyright line (empty unset).
+ * open card. 1.24.0: prop feel (true, false or the options of ttPrint; unset, as print) runs it in place of print; it
+ * lands on faces that feel (data-feel, core ttFeelOn), which in 1.24.0 are the faces that print unless told otherwise. labels.copyright: the print foot's copyright line (empty unset).
  * 1.1.0, more words in labels, each defaulting to today's: of ("of": the counter's and an open set's "n of N",
  * a head's "3 of 9", the ledger's spoken "n of N", a face back's "No. 03 of 12"), noCards ("No cards"), pts ("pts",
  * a head's points), no ("No.", the face's number and Treehopper's stamp). labels.questSpoken: the spoken head of a
@@ -268,6 +269,9 @@ const props = defineProps({
   quiver: { type: [Boolean, Function], default: false },
   // The print motion (core/print.js) on the table's root: false, true, or { light, tilt }
   print: { type: [Boolean, Object], default: false },
+  // 1.24.0, the card feel: the light and the press on faces that feel (core ttFeelOn): true, false or the options
+  // of ttPrint ({ light, tilt }; light phone or finger); unset (null), as print, as before
+  feel: { type: [Boolean, Object], default: null },
   // The instance's theme config ({ class, fonts, htmlAttrs }, createTabletop's `theme`): its fonts and <html>
   // attributes in the head entry, in place of the Card room's data-tt and tt-cr-fonts (ttThemeHead: no `fonts` key
   // keeps tt-cr-fonts, `fonts: []` drops it). Unset, the entry is as before.
@@ -381,9 +385,12 @@ const meta = computed(() => props.collection || {})
 // A printing card's cell and stack carry data-print (absent otherwise, so other markup is unchanged)
 const pAt = c => (ttPrintOn(c, meta.value) ? '' : undefined)
 let stopPrint = null
+// 1.24.0: feel, else print
+const feelOpt = () => (props.feel == null ? props.print : props.feel)
 function runPrint() {
   if (stopPrint) { stopPrint(); stopPrint = null }
-  if (props.print && rootEl.value) stopPrint = ttPrint({ root: rootEl.value, ...(typeof props.print === 'object' ? props.print : {}) })
+  const f = feelOpt()
+  if (f && rootEl.value) stopPrint = ttPrint({ root: rootEl.value, ...(typeof f === 'object' ? f : {}) })
 }
 const ready = ref(false)
 const empty = computed(() => !props.loading && !!props.collection && !T.cards.some(c => c.held !== false))
@@ -1044,7 +1051,7 @@ onBeforeUnmount(() => {
   clearTimeout(rT)
   if (stopPrint) { stopPrint(); stopPrint = null }
 })
-watch(() => props.print, () => { if (ready.value) runPrint() }, { deep: true })
+watch(feelOpt, () => { if (ready.value) runPrint() }, { deep: true })
 
 // ── The deal: the held cells on screen slide in from the right in number order (ttDeal's
 // schedule); a tap, a key or a scroll settles it at once. The host calls it; reduced motion deals none.

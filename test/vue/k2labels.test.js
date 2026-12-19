@@ -14,6 +14,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { resolve } from 'path'
 import { TtTable, TtFace, setTtHost, ttLock } from '../../vue/index.js'
 import { ttNumberLabel, ttStamp } from '../../core/index.js'
+import { asOf123 } from './asOf123.js'
 
 window.matchMedia = q => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })
 Element.prototype.getAnimations = function () { return [] }
@@ -73,7 +74,8 @@ const settle = async () => { await flushPromises(); await nextTick() }
 
 // An input's value is a property: Vue 3.3 leaves it out of the markup and later Vue writes it as an attribute too
 // (the card-size slider's), so it is left out, as conformance's table markup does. CI runs both.
-const markup = html => html.replace(/(<input\b[^>]*?) value="[^"]*"/g, '$1')
+// 1.24.0: data-feel on a face root that prints, dropped after its rule is checked (asOf123.js)
+const markup = html => asOf123(html).replace(/(<input\b[^>]*?) value="[^"]*"/g, '$1')
 
 // Each scene renders with the labels and options it is given and returns the markup it checks
 const SCENES = {

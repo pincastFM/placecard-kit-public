@@ -19,6 +19,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { TtFace, TtCard, setTtHost } from '../../vue/index.js'
 import { SCENES, DATA, STOP, DEST, TH, PC, MISSING, IMG } from './dynScenes.js'
+import { asOf123 } from './asOf123.js'
 
 window.matchMedia = q => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })
 Element.prototype.getAnimations = function () { return [] }
@@ -57,7 +58,8 @@ function draw(name, extra) {
   const c = { ...card, ...extra }
   const data = c.face === 'walkstop' ? ownData() : DATA()
   const w = mount(kind === 'face' ? TtFace : TtCard, { props: { card: c, data, fonts: false, ...props } })
-  const s = w.html()
+  // 1.24.0: data-feel on a face root that prints, dropped after its rule is checked (asOf123.js)
+  const s = asOf123(w.html())
   w.unmount()
   return s
 }
@@ -66,7 +68,7 @@ async function ssr(name, extra) {
   const c = { ...card, ...extra }
   const data = c.face === 'walkstop' ? ownData() : DATA()
   const app = createSSRApp({ render: () => h(kind === 'face' ? TtFace : TtCard, { card: c, data, fonts: false, ...props }) })
-  return renderToString(app)
+  return asOf123(await renderToString(app))
 }
 
 describe('kit 1.23.0: a card without the timeline back renders 1.22.0 markup byte for byte', () => {

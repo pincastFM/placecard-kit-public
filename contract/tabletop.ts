@@ -24,6 +24,8 @@ export interface TtFaceEntry {
   id?: TtFaceId
   /** the shared card's print motion for this face (core ttPrintOn) */
   print?: boolean
+  /** 1.24.0: the card feel for this face, where the light and the press land (core ttFeelOn); unset, as print */
+  feel?: boolean
   /** the app's own face only (1.6.0): the kit face that draws it; the host restyles it under .ttf[data-face="<id>"] */
   base?: TtKitFaceId
   /** the app's own face only (1.6.0): the host's Vue component, drawn inside the kit's card on both sides. Props: card,

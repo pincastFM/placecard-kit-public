@@ -2,15 +2,18 @@
  * The shared card's motion, as the approved design moves it. Framework-free:
  * plain DOM, nothing at import, so Node can load it; it does nothing without a window.
  *
- * ttPrint({ light = true, tilt = true, root, card = '.tt-st-card', skip }) starts it and returns stop(), which removes
- * every listener, attribute, inline variable and lean it set. Only cards that print take it (a face root carrying
- * data-print, TtFace's `.ttf[data-print]`), and only inside root (default <html>).
+ * ttPrint({ light = 'phone', tilt = true, root, card = '.tt-st-card', skip }) starts it and returns stop(), which
+ * removes every listener, attribute, inline variable and lean it set. Only cards that feel take it (1.24.0: a face root
+ * carrying data-feel, TtFace's `.ttf[data-feel]`, core ttFeelOn; every face that prints carries it unless its card or
+ * face entry says otherwise), and only inside root (default <html>).
+ * - light (1.24.0): 'phone' (true, as before) follows the phone's tilt, else the finger; 'finger' follows the finger
+ *   only, never asks iOS for motion access and never listens to deviceorientation; false, no light.
  * - Light that follows the phone: root gets data-tt-light ("on"; "phone" once the phone's tilt arrives; "still" under
  *   reduced motion). The phone sets --pc-lx and --pc-ly on root (one light in the room, smoothed by a frame loop); while
  *   the phone gives nothing, the finger sets them on the face under it. On iOS the permission is asked once, inside the
- *   first click on a button or a print card anywhere on the page (a newcomer's Start, a veteran's first tap). The CSS
+ *   first click on a button or a card that feels anywhere on the page (a newcomer's Start, a veteran's first tap). The CSS
  *   (TtFace) draws it on the open card only.
- * - Finger tilt with weight: pressing a print face inside a `card` holder (TtStage's .tt-st-card) leans the face toward
+ * - Finger tilt with weight: pressing a face that feels inside a `card` holder (TtStage's .tt-st-card) leans the face toward
  *   the finger, 8 deg at most, by its `rotate` (so the stage's flip and quiver on the holder compose with it), and marks
  *   the holder data-tt-held (the shadow spreads; a class would be lost to Vue's own on the holder). Release springs back
  *   (K 220, C 16: a slight overshoot). Controls and a back's text (`skip`) are left alone, and a holder mid-flip
@@ -19,7 +22,7 @@
  * - Reduced motion: the light holds still, no tilt, no listeners.
  */
 export const TT_PRINT_SKIP = 'a, button, input, select, textarea, label, .ttf-bk-body'
-const FACE = '.ttf[data-print]'
+const FACE = '.ttf[data-feel]'
 const MAX = 8
 const K = 220
 const C = 16
@@ -35,6 +38,7 @@ export function ttPrint(o = {}) {
   const skip = o.skip || TT_PRINT_SKIP
   const reduced = !!(G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const light = o.light !== false
+  const phone = light && o.light !== 'finger'
   const tilt = o.tilt !== false && !reduced
   const raf = fn => (G.requestAnimationFrame ? G.requestAnimationFrame(fn) : G.setTimeout(() => fn(Date.now()), 16))
   const caf = id => (G.cancelAnimationFrame ? G.cancelAnimationFrame(id) : G.clearTimeout(id))
@@ -78,7 +82,7 @@ export function ttPrint(o = {}) {
     }
     let listening = false
     const listen = () => { if (!listening && !stopped) { listening = true; on(G, 'deviceorientation', onTilt, { passive: true }) } }
-    const DOE = G.DeviceOrientationEvent
+    const DOE = phone ? G.DeviceOrientationEvent : null
     if (DOE && typeof DOE.requestPermission === 'function') {
       let asked = false
       on(D, 'click', (e) => {
