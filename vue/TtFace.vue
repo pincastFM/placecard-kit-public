@@ -1366,6 +1366,33 @@ defineExpose({ sweep, el: root })
 .ttf-th .ttf-bk-h4 { font: 600 var(--fb-key)/1.3 var(--ft); letter-spacing: .1em; text-transform: uppercase; color: #332E8F; margin-bottom: 2cqi; }
 .ttf-th .ttf-bk-text { font: 400 var(--fb-story)/1.5 var(--fd); color: #201E3F; font-variation-settings: "opsz" 14; }
 .ttf-th .ttf-bk-text::first-letter { font-weight: 600; }
+/* 1.23.0, the timeline back (card.backMode 'timeline'): a ruled list of dates in a box like the stop's text, as NYID's
+   LLStopCardBack .lsb-tl draws it (bb37e4e0). One date column for the whole list: the list is the grid and each row a
+   subgrid of it, so the widest date sets every row's column; a browser without subgrid keeps the per-row column. Sizes
+   follow the back's: the date 13 and the line 14 at 390, so data-large takes them to 17 with --fb-text */
+.ttf-bk-tl { flex: none; padding: 2.6cqi 3.1cqi; border: 1px solid var(--line); border-radius: 2.1cqi; }
+.ttf-bk-tl-h {
+  display: flex !important; align-items: center; gap: .35em;
+  font: 800 var(--fb-key)/1.2 var(--ft); letter-spacing: .1em; text-transform: uppercase; color: var(--dp);
+}
+.ttf-bk-tl-h svg.ttf-ic { width: 1.35em; height: 1.35em; color: var(--ac); vertical-align: 0; }
+.ttf-bk-tl-list {
+  display: grid !important; grid-template-columns: fit-content(8em) minmax(0, 1fr); column-gap: 3.1cqi;
+  margin-top: 2.1cqi;
+}
+.ttf-bk-tl-row {
+  display: grid !important; grid-column: 1 / -1; column-gap: 3.1cqi;
+  grid-template-columns: minmax(3.6em, max-content) minmax(0, 1fr); grid-template-columns: subgrid;
+  padding: 2.1cqi 0; border-top: 1px solid var(--line);
+}
+.ttf-bk-tl-row:last-child { padding-bottom: 0; }
+.ttf-bk-tl-when {
+  min-width: 3.6em; font: 800 calc(var(--fb-text) * .93)/1.38 var(--ft); font-variant-numeric: tabular-nums;
+  color: var(--dp); overflow-wrap: break-word;
+}
+.ttf-bk-tl-text { min-width: 0; font: 400 var(--fb-text)/1.36 var(--ft); color: var(--ink); overflow-wrap: break-word; }
+.ttf-th .ttf-bk-tl-h { font-weight: 600; color: #332E8F; }
+.ttf-th .ttf-bk-tl-text { font: 400 var(--fb-text)/1.45 var(--fd); color: #201E3F; }
 /* Collected */
 .ttf-bk-got {
   display: flex !important; align-items: center; gap: 1.8cqi;
@@ -1596,6 +1623,12 @@ defineExpose({ sweep, el: root })
 }
 .ttf-pc-bar { flex: none; width: var(--pc-w, 0); height: 3cqi; max-width: 100%; border-radius: .5cqi; background: var(--pc-rule); }
 .ttf-pc .ttf-bk-text { flex: none; margin-top: 2.167cqi; font: 400 3.6cqi/4.867cqi var(--pc-jo); color: var(--ink); }
+.ttf-pc .ttf-bk-tl { margin-top: 3cqi; padding: 2.333cqi 0 0; border: 0; border-top: .267cqi solid var(--ink); border-radius: 0; }
+.ttf-pc .ttf-bk-tl-h { font: 600 2.6cqi/1.2 var(--pc-jo); letter-spacing: .14em; color: var(--ink); }
+.ttf-pc .ttf-bk-tl-h svg.ttf-ic { stroke-width: 2; }
+.ttf-pc .ttf-bk-tl-row { padding: 1.667cqi 0; border-top-color: var(--pc-rule); }
+.ttf-pc .ttf-bk-tl-when { font: 700 3.333cqi/1.46 var(--pc-jo); color: var(--ink); }
+.ttf-pc .ttf-bk-tl-text { font: 400 3.6cqi/4.867cqi var(--pc-jo); color: var(--ink); }
 .ttf-pc-locked {
   position: relative; flex: none; display: flex !important; flex-direction: column; gap: 2.2cqi;
   min-height: 18cqi; margin-top: 3.167cqi;
@@ -1738,6 +1771,10 @@ a.ttf-credit:focus-visible, a.ttf-bk-credit:focus-visible { outline: 2px solid c
   .ttf-pc.ttf-back[data-large] .ttf-pc-k, .ttf-pc.ttf-back[data-large] .ttf-pc-app, .ttf-pc.ttf-back[data-large] .ttf-cell-k { font-size: max(12px, 2.667cqi); }
   .ttf-pc.ttf-back[data-large] .ttf-cell-v { font-size: max(17px, 4.667cqi); }
   .ttf-pc.ttf-back[data-large] .ttf-bk-text { font-size: max(17px, 3.6cqi); line-height: 1.35; }
+  .ttf-back[data-large] .ttf-bk-tl-when { font-size: max(17px, calc(var(--fb-text) * .93)); }
+  .ttf-pc.ttf-back[data-large] .ttf-bk-tl-h { font-size: max(12px, 2.6cqi); }
+  .ttf-pc.ttf-back[data-large] .ttf-bk-tl-when { font-size: max(17px, 3.333cqi); }
+  .ttf-pc.ttf-back[data-large] .ttf-bk-tl-text { font-size: max(17px, 3.6cqi); line-height: 1.35; }
   .ttf-pc.ttf-back[data-large] .ttf-pc-away { font-size: max(12px, 2.533cqi); }
   .ttf-pc.ttf-back[data-large] .ttf-pc-away b { font-size: max(12px, 4.333cqi); }
   .ttf-pc.ttf-back[data-large] .ttf-bk-credit, .ttf-pc.ttf-back[data-large] .ttf-pc-cap,
