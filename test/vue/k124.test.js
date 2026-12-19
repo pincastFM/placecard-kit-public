@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { TtCard, TtFace, TtTable, setTtHost } from '../../vue/index.js'
-import { ttFeelOn, ttPrintOn, ttPrint, ttTurn, ttTurnTransform } from '../../core/index.js'
+import { ttFeelOn, ttPrintOn, ttPrint, ttTurn, ttTurnTransform, ttMotionMemory } from '../../core/index.js'
 import { DATA, STOP, DEST, TH, PC } from './dynScenes.js'
 
 let RM = false
@@ -35,6 +35,7 @@ beforeEach(() => {
   window.cancelAnimationFrame = () => {}
   setTtHost({ head: vi.fn(), distUnit: null })
   try { localStorage.clear() } catch { /* none */ }
+  ttMotionMemory.clear() // 1.25.0: the motion answer is kept; each test starts with none
 })
 afterEach(() => {
   setTtHost({ head: null, distUnit: null })
