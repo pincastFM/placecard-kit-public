@@ -149,3 +149,28 @@ describe('TtFace: every kit back draws the timeline', () => {
     expect(out).not.toContain('<i>x</i>')
   })
 })
+
+describe('hydration: the server markup, marker and all, hydrates with no mismatch', () => {
+  const both = { 'stop': STOP(), 'dest': DEST({ img: null }), 'th': TH(), 'pc': PC(), 'pc-missing': MISSING(PC()) }
+  for (const [name, base] of Object.entries(both)) {
+    for (const tl of [false, true]) {
+      it(`${name} back, ${tl ? 'with' : 'without'} the timeline`, async () => {
+        const card = tl ? TLC(base) : base
+        const make = () => createSSRApp({ render: () => h(TtFace, { card, data: DATA(), fonts: false, side: 'back' }) })
+        const html = await renderToString(make())
+        const el = document.createElement('div')
+        el.innerHTML = html
+        document.body.appendChild(el)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const app = make()
+        app.mount(el)
+        const said = [...warn.mock.calls, ...err.mock.calls].map(a => a.map(String).join(' ')).filter(t => /hydrat|mismatch/i.test(t))
+        warn.mockRestore(); err.mockRestore()
+        expect(said).toEqual([])
+        expect(el.querySelectorAll('.ttf-bk-tl-row').length).toBe(tl && name !== 'pc-missing' ? ROWS.length : 0)
+        app.unmount()
+      })
+    }
+  }
+})
