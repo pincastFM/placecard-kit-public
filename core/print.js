@@ -4,8 +4,8 @@
  *
  * ttPrint({ light = 'phone', tilt = true, root, card = '.tt-st-card', skip }) starts it and returns stop(), which
  * removes every listener, attribute, inline variable and lean it set. Only cards that feel take it (1.24.0: a face root
- * carrying data-feel, TtFace's `.ttf[data-feel]`, core ttFeelOn; every face that prints carries it unless its card or
- * face entry says otherwise), and only inside root (default <html>).
+ * carrying data-feel, TtFace's `.ttf[data-feel]`, core ttFeelOn; since 1.25.0 every face carries it unless its card
+ * or face entry says feel: false), and only inside root (default <html>).
  * - light (1.24.0): 'phone' (true, as before) follows the phone's tilt, else the finger; 'finger' follows the finger
  *   only, never asks iOS for motion access and never listens to deviceorientation; false, no light.
  * - Light that follows the phone: root gets data-tt-light ("on"; "phone" once the phone's tilt arrives; "still" under

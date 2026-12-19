@@ -57,7 +57,9 @@
  * 1.24.0, the card feel: the turn above (tap, Enter, Space, the swipe, its thresholds, the swallowed click, readBack,
  *   hold, the crossfade) is now core ttTurn, the same rules moved there unchanged, so the own card shell of a host
  *   turns the same way. Prop feel (true, false or the options of ttPrint, read at mount as print is): the light and
- *   the press of core ttPrint on the faces of this card that feel (data-feel, core ttFeelOn). Unset, print decides.
+ *   the press of core ttPrint on the faces of this card that feel (data-feel, core ttFeelOn).
+ * 1.25.0, the feel on every card: unset, the light and the press run anyway, with print's options when print is an
+ *   object (its ttPrint options, e.g. { tilt: false }); feel false turns them off.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TtFace from './TtFace.vue'
@@ -76,7 +78,8 @@ const props = defineProps({
   reduced: { type: Function, default: null },
   quiver: { type: [Boolean, Function], default: false },
   print: { type: [Boolean, Object], default: false },
-  // 1.24.0: the light and the press (true, false or the options of ttPrint); unset (null), as print
+  // 1.24.0: the light and the press (true, false or the options of ttPrint). 1.25.0: unset (null), on (print's
+  // options when print is an object); false turns them off
   feel: { type: [Boolean, Object], default: null },
   // 1.2.0: a tap in the back's body is the reader's; the person's turns held. 1.18.0: readBack 'all', a tap anywhere
   // on the shown back
@@ -219,8 +222,8 @@ onMounted(() => {
   if (cardEl.value) startTurn()
   if (props.quiver && cur.value === 'front' && !isReduced() && (typeof props.quiver !== 'function' || props.quiver(props.card))) { touched = false; armQuiver() }
   if (props.card && props.card.foil && !isReduced()) sweep()
-  // 1.24.0: feel, else print (as before)
-  const feel = props.feel == null ? props.print : props.feel
+  // 1.24.0: feel. 1.25.0: unset, on, with print's options when print is an object
+  const feel = props.feel == null ? (props.print && typeof props.print === 'object' ? props.print : true) : props.feel
   if (feel && root.value) stopPrint = ttPrint({ ...(typeof feel === 'object' ? feel : {}), root: root.value, card: '.tt-cd-card' })
   if (props.stampIn) stamp()
 })

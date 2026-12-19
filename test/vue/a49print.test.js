@@ -175,11 +175,15 @@ describe('TtTable', () => {
     expect(w.find('.tt-cell[data-id="vt:s1"]').attributes('data-print')).toBe(undefined)
     w.unmount()
   })
-  it('print off (the default): no motion attributes on the root', async () => {
+  it('print off (the default): 1.25.0, the feel runs anyway (light and tilt on the root); feel false, none', async () => {
     const w = await at()
-    expect(w.element.hasAttribute('data-tt-light')).toBe(false)
-    expect(w.element.hasAttribute('data-tt-tilt')).toBe(false)
+    expect(w.element.getAttribute('data-tt-light')).toBe('on')
+    expect(w.element.getAttribute('data-tt-tilt')).toBe('on')
     w.unmount()
+    const off = await at({ feel: false })
+    expect(off.element.hasAttribute('data-tt-light')).toBe(false)
+    expect(off.element.hasAttribute('data-tt-tilt')).toBe(false)
+    off.unmount()
   })
   it('print on: light and tilt from mount, gone at unmount; { tilt: false } keeps the light alone', async () => {
     const w = await at({ print: true })

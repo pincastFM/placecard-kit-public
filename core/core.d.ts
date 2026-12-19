@@ -31,7 +31,7 @@ export interface TtCoreCard {
   tz?: string | null
   face?: string | null
   print?: boolean
-  /** 1.24.0: the card feel (core ttFeelOn); unset, as print */
+  /** 1.24.0: the card feel (core ttFeelOn); unset, its face entry's, else on (1.25.0) */
   feel?: boolean
   accent?: string | null
   foil?: boolean

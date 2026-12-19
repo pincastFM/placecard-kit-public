@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * Kit 1.24.0, the card feel. data-feel (core ttFeelOn: card.feel, the face entry's feel, else ttPrintOn) marks where
- * core ttPrint's light and press land, apart from data-print (the stock's look); ttPrint takes light 'finger' (no
- * motion access asked, no deviceorientation); TtCard and TtTable take feel (unset, print as before); the turn is core
+ * Kit 1.24.0, the card feel. data-feel (core ttFeelOn: card.feel, the face entry's feel, else true since 1.25.0) marks
+ * where core ttPrint's light and press land, apart from data-print (the stock's look); ttPrint takes light 'finger' (no
+ * motion access asked, no deviceorientation); TtCard and TtTable take feel (unset, on since 1.25.0); the turn is core
  * ttTurn, TtCard's own rules, here held on a plain element (k4card.test.js holds TtCard to the same, unchanged).
  * k124gold.test.js holds every kit face to 1.23.0's markup but for data-feel.
  */
@@ -63,17 +63,18 @@ const ptr = (el, type, x, y = 10) => {
 const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
 const has = (el, a) => el.hasAttribute(a)
 
-describe('core ttFeelOn: the card, then its face entry, then ttPrintOn', () => {
+describe('core ttFeelOn: the card, then its face entry, then on (1.25.0)', () => {
   const th = { face: 'treehopper', app: 'treehopper' }
   const stop = { face: 'stop', app: 'verythere' }
   const dest = { face: 'destination', app: 'verythere' }
   const pc = { face: 'stop', app: 'studio' }
-  it('unset, it is ttPrintOn exactly (1.24.0 changes no card)', () => {
+  it('unset, every card feels, whether it prints or not (1.25.0; 1.24.0 followed ttPrintOn)', () => {
     for (const c of [th, stop, dest, pc, { ...th, print: false }, { ...stop, print: true }, null, {}]) {
       for (const d of [{}, null, { faces: { stop: { print: true } } }, { faces: [{ id: 'treehopper', print: false }] }]) {
-        expect(ttFeelOn(c, d)).toBe(ttPrintOn(c, d))
+        expect(ttFeelOn(c, d)).toBe(true)
       }
     }
+    expect(ttPrintOn(stop, {})).toBe(false)
   })
   it('the face entry\'s feel wins over the default and over print, keyed or as a list', () => {
     expect(ttFeelOn(stop, { faces: { stop: { feel: true } } })).toBe(true)
@@ -81,26 +82,28 @@ describe('core ttFeelOn: the card, then its face entry, then ttPrintOn', () => {
     expect(ttFeelOn(dest, { faces: [{ id: 'destination', feel: true }] })).toBe(true)
     expect(ttFeelOn(stop, { faces: { stop: { print: false, feel: true } } })).toBe(true)
     expect(ttFeelOn(th, { faces: { treehopper: { print: true, feel: false } } })).toBe(false)
-    expect(ttFeelOn(dest, { faces: { stop: { feel: true } } })).toBe(false)
-    expect(ttFeelOn(stop, { faces: { stop: { feel: 'yes' } } })).toBe(false)
+    expect(ttFeelOn(dest, { faces: { stop: { feel: false } } })).toBe(true)
+    expect(ttFeelOn(stop, { faces: { stop: { feel: 'no' } } })).toBe(true)
+    expect(ttFeelOn(stop, { faces: { stop: { feel: false } } })).toBe(false)
   })
-  it('card.feel wins over both; a card that only sets print feels as it prints', () => {
+  it('card.feel wins over both; a card that only sets print feels anyway (1.25.0)', () => {
     expect(ttFeelOn({ ...stop, feel: true }, { faces: { stop: { feel: false } } })).toBe(true)
     expect(ttFeelOn({ ...th, feel: false }, {})).toBe(false)
     expect(ttFeelOn({ ...th, print: false, feel: true }, {})).toBe(true)
     expect(ttFeelOn({ ...stop, print: true }, {})).toBe(true)
+    expect(ttFeelOn({ ...stop, print: false }, {})).toBe(true)
     expect(ttFeelOn({ ...th, print: false }, { faces: { treehopper: { feel: true } } })).toBe(true)
-    expect(ttFeelOn({ ...stop, feel: 1 }, {})).toBe(false)
+    expect(ttFeelOn({ ...stop, feel: 1 }, {})).toBe(true)
+    expect(ttFeelOn({ ...stop, feel: false }, { faces: { stop: { feel: true } } })).toBe(false)
   })
 })
 
 describe('TtFace: data-feel apart from data-print', () => {
   const root = (card, data = DATA(), o = {}) => mount(TtFace, { props: { card, data, fonts: false, ...o } }).element
-  it('unset, data-feel is on exactly the faces that print, both sides', () => {
+  it('unset, data-feel is on every face, printing or not, both sides (1.25.0)', () => {
     for (const c of [STOP(), DEST(), TH(), PC(), STOP({ print: true }), TH({ print: false })]) {
       for (const side of ['front', 'back']) {
-        const el = root(c, DATA(), { side })
-        expect(has(el, 'data-feel')).toBe(has(el, 'data-print'))
+        expect(has(root(c, DATA(), { side }), 'data-feel')).toBe(true)
       }
     }
   })
@@ -218,7 +221,7 @@ describe('TtCard feel', () => {
     expect(has(r, 'data-tt-light')).toBe(false)
     expect(has(r, 'data-tt-tilt')).toBe(false)
   })
-  it('unset, print decides as before; feel false turns it off over print; an options object passes through', async () => {
+  it('unset, on (1.25.0); feel false turns it off over print; an options object passes through', async () => {
     const a = await at({ card: TH(), print: true })
     expect(lit(a)).toBe('on')
     a.unmount()
@@ -226,7 +229,7 @@ describe('TtCard feel', () => {
     expect(lit(b)).toBeUndefined()
     b.unmount()
     const c = await at({ card: TH() })
-    expect(lit(c)).toBeUndefined()
+    expect(lit(c)).toBe('on')
     c.unmount()
     const d = await at({ card: TH(), print: { tilt: false }, feel: { tilt: true, light: false } })
     expect(lit(d)).toBeUndefined()
@@ -254,7 +257,7 @@ describe('TtTable feel', () => {
     await nextTick()
     return w
   }
-  it('feel starts ttPrint on the root and stops it at unmount; unset, print as before; false wins over print', async () => {
+  it('feel starts ttPrint on the root and stops it at unmount; unset, on (1.25.0); false wins over print', async () => {
     const a = await at({ feel: true })
     const r = a.element
     expect(r.getAttribute('data-tt-light')).toBe('on')
@@ -267,7 +270,7 @@ describe('TtTable feel', () => {
     expect(has(c.element, 'data-tt-light')).toBe(false)
     c.unmount()
     const d = await at()
-    expect(has(d.element, 'data-tt-light')).toBe(false)
+    expect(d.element.getAttribute('data-tt-light')).toBe('on')
     d.unmount()
   })
   it('a change of feel restarts it; the stage card (TtStage) takes the press on a face that feels', async () => {

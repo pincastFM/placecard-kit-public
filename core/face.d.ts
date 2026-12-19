@@ -109,7 +109,7 @@ type FaceData = { sets?: readonly TtCoreSet[]; faces?: Record<string, TtFaceEntr
  *  draws, 1.6.0) and the Studio app */
 export declare function ttPrintOn(card: TtCoreCard | null | undefined, data?: FaceData): boolean
 /** 1.24.0, the card feel (data-feel: where the light and the press land): card.feel, else the face entry's feel, else
- *  ttPrintOn */
+ *  true (1.25.0: every card feels unless told not to) */
 export declare function ttFeelOn(card: TtCoreCard | null | undefined, data?: FaceData): boolean
 /** "007/612"; n alone without of; '' without a whole n from 1 */
 /** 1.4.0: `pad` pads both numbers to at least that many digits (the Studio face's 3, "003/005") */

@@ -195,8 +195,9 @@
  * The shared card: a card that prints (core ttPrintOn) has data-print on its cell and
  * stack too (the tile's shadow, cardroom.css). Prop print (false; true, or { light, tilt }) runs core/print.js's
  * ttPrint on the table's root from mount to unmount: the light that follows the phone and the finger tilt on the
- * open card. 1.24.0: prop feel (true, false or the options of ttPrint; unset, as print) runs it in place of print; it
- * lands on faces that feel (data-feel, core ttFeelOn), which in 1.24.0 are the faces that print unless told otherwise. labels.copyright: the print foot's copyright line (empty unset).
+ * open card. 1.24.0: prop feel (true, false or the options of ttPrint) runs it in place of print; it lands on faces
+ * that feel (data-feel, core ttFeelOn). 1.25.0: every face feels unless told not to, and with feel unset it runs
+ * anyway (print's options when print is an object); feel false turns it off. labels.copyright: the print foot's copyright line (empty unset).
  * 1.1.0, more words in labels, each defaulting to today's: of ("of": the counter's and an open set's "n of N",
  * a head's "3 of 9", the ledger's spoken "n of N", a face back's "No. 03 of 12"), noCards ("No cards"), pts ("pts",
  * a head's points), no ("No.", the face's number and Treehopper's stamp). labels.questSpoken: the spoken head of a
@@ -270,7 +271,8 @@ const props = defineProps({
   // The print motion (core/print.js) on the table's root: false, true, or { light, tilt }
   print: { type: [Boolean, Object], default: false },
   // 1.24.0, the card feel: the light and the press on faces that feel (core ttFeelOn): true, false or the options
-  // of ttPrint ({ light, tilt }; light phone or finger); unset (null), as print, as before
+  // of ttPrint ({ light, tilt }; light phone or finger). 1.25.0: unset (null), on (print's options when print is an
+  // object); false turns it off
   feel: { type: [Boolean, Object], default: null },
   // The instance's theme config ({ class, fonts, htmlAttrs }, createTabletop's `theme`): its fonts and <html>
   // attributes in the head entry, in place of the Card room's data-tt and tt-cr-fonts (ttThemeHead: no `fonts` key
@@ -385,8 +387,8 @@ const meta = computed(() => props.collection || {})
 // A printing card's cell and stack carry data-print (absent otherwise, so other markup is unchanged)
 const pAt = c => (ttPrintOn(c, meta.value) ? '' : undefined)
 let stopPrint = null
-// 1.24.0: feel, else print
-const feelOpt = () => (props.feel == null ? props.print : props.feel)
+// 1.24.0: feel. 1.25.0: unset, on, with print's options when print is an object
+const feelOpt = () => (props.feel == null ? (props.print && typeof props.print === 'object' ? props.print : true) : props.feel)
 function runPrint() {
   if (stopPrint) { stopPrint(); stopPrint = null }
   const f = feelOpt()

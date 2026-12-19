@@ -8,9 +8,12 @@
  * Each face is drawn as its default (card.print unset) and turned the other way (card.print set), so every face is
  * held both printing and not.
  *
- * The one difference allowed from 1.23.0: data-feel on a face root that prints (core ttFeelOn, whose default in 1.24.0
- * is ttPrintOn). The check drops that attribute from the new output and compares the rest byte for byte, then checks
- * that every tag carries data-feel exactly when it carries data-print.
+ * The one difference allowed from 1.23.0 in 1.24.0: data-feel on a face root that prints. Since 1.25.0 (the feel on
+ * every card: core ttFeelOn's default is true, and TtCard runs core ttPrint with feel unset) the differences are
+ * data-feel on every face root, printing or not, and, on the page only, ttPrint's data-tt-light="on" and
+ * data-tt-tilt="on" on TtCard's root (.tt-cd). The check drops those attributes from the new output and compares the
+ * rest byte for byte, after checking that they sit exactly there. The opt-out is held too: feel false on the card and
+ * on TtCard renders 1.23.0's markup byte for byte, with nothing dropped.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -50,26 +53,32 @@ for (const [f, [c, on]] of Object.entries(FACES)) {
   ALL[`card-${f}-${on ? 'plain' : 'print'}`] = ['card', { ...c, print: !on }, {}, !on]
 }
 
-function draw(name) {
+// off (1.25.0's opt-out): feel false on the card, and on TtCard (TtFace has no feel prop)
+const opts = (kind, card, props, off) => ({
+  card: { ...card, ...(off ? { feel: false } : {}) }, data: DATA(), fonts: false, ...props, ...(off && kind === 'card' ? { feel: false } : {}),
+})
+function draw(name, off = false) {
   const [kind, card, props] = ALL[name]
-  const w = mount(kind === 'face' ? TtFace : TtCard, { props: { card: { ...card }, data: DATA(), fonts: false, ...props } })
+  const w = mount(kind === 'face' ? TtFace : TtCard, { props: opts(kind, card, props, off) })
   const s = w.html()
   w.unmount()
   return s
 }
-async function ssr(name) {
+async function ssr(name, off = false) {
   const [kind, card, props] = ALL[name]
-  const app = createSSRApp({ render: () => h(kind === 'face' ? TtFace : TtCard, { card: { ...card }, data: DATA(), fonts: false, ...props }) })
+  const app = createSSRApp({ render: () => h(kind === 'face' ? TtFace : TtCard, opts(kind, card, props, off)) })
   return renderToString(app)
 }
 const roots = s => (s.match(/<div class="ttf [^"]*"[^>]*>/g) || [])
 // an attribute with no value: the server prints it bare (data-print), the page as data-print=""
 const has = (tag, a) => new RegExp(`\\s${a}(?:=""|(?=[\\s>]))`).test(tag)
 const FEEL = /\sdata-feel(?:=""|(?=[\s>]))/g
-const unfelt = s => s.replace(FEEL, '')
+const MOTION = / data-tt-light="on" data-tt-tilt="on"/g
+const unfelt = s => s.replace(FEEL, '').replace(MOTION, '')
 const tags = s => s.match(/<[a-z][^>]*>/g) || []
+const isRoot = t => /^<div class="ttf[\s"]/.test(t)
 
-describe('kit 1.24.0 goldens: every kit face, both sides, print on and off, from 1.23.0', () => {
+describe('kit 1.25.0 goldens: every kit face, both sides, print on and off, from 1.23.0', () => {
   it('covers 5 faces, 2 sides, print on and off, alone and in TtCard', () => {
     expect(Object.keys(ALL).length).toBe(30)
   })
@@ -87,9 +96,16 @@ describe('kit 1.24.0 goldens: every kit face, both sides, print on and off, from
       expect(sgold).not.toMatch(FEEL)
       expect(unfelt(out)).toBe(gold)
       expect(unfelt(sout)).toBe(sgold)
-      // data-feel exactly where data-print is, on the page and from the server
-      for (const t of [...tags(out), ...tags(sout)]) expect([t, has(t, 'data-feel')]).toEqual([t, has(t, 'data-print')])
-      expect((out.match(FEEL) || []).length).toBe(prints ? roots(out).length : 0)
+      // 1.25.0: data-feel on every face root and on nothing else, printing or not, on the page and from the server
+      for (const t of [...tags(out), ...tags(sout)]) expect([t, has(t, 'data-feel')]).toEqual([t, isRoot(t)])
+      expect((out.match(FEEL) || []).length).toBe(roots(out).length)
+      // ttPrint's marks on TtCard's root alone, once, on the page; never from the server
+      expect((out.match(MOTION) || []).length).toBe(ALL[name][0] === 'card' ? 1 : 0)
+      if (ALL[name][0] === 'card') expect(tags(out)[0]).toMatch(/^<div class="tt-cd\b[^>]* data-tt-light="on" data-tt-tilt="on"/)
+      expect(sout).not.toMatch(/data-tt-/)
+      // the opt-out: feel false on the card (and on TtCard) is 1.23.0's markup byte for byte, nothing dropped
+      expect(draw(name, true)).toBe(gold)
+      expect(await ssr(name, true)).toBe(sgold)
       // the scene prints as named: every face root carries data-print, or none does
       const r = roots(sout)
       expect(r.length).toBe(ALL[name][0] === 'card' ? 2 : 1)

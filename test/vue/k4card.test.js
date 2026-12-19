@@ -387,7 +387,11 @@ describe('TtCard (K4)', () => {
     w.unmount()
     expect(r.hasAttribute('data-tt-light')).toBe(false)
     expect(r.hasAttribute('data-tt-tilt')).toBe(false)
-    const off = await at()
+    // 1.25.0: unset, the feel runs anyway; feel false turns it off
+    const dflt = await at()
+    expect(dflt.find('.tt-cd').attributes('data-tt-light')).toBe('on')
+    dflt.unmount()
+    const off = await at({ feel: false })
     expect(off.find('.tt-cd').attributes('data-tt-light')).toBeUndefined()
     off.unmount()
   })

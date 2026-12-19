@@ -236,9 +236,9 @@
  * face entry's, else on for the Treehopper face and the Placecard app). On, the root carries data-print and
  * takes the cardstock below (cut edge, matte, grain), and a front's foot prints the furniture
  * (ttFurniture: collector number or mark, rarity glyph, credit, prop `copyright`). Off, the markup is as before.
- * 1.24.0, the feel: data-feel on the root (core ttFeelOn: card.feel, else the feel of its face entry, else as
- * print) marks where the light and the press of core ttPrint land; the layer of the light keys on it. A face that
- * prints carries both unless told.
+ * 1.24.0, the feel: data-feel on the root (core ttFeelOn: card.feel, else the feel of its face entry, else on,
+ * since 1.25.0) marks where the light and the press of core ttPrint land; the layer of the light keys on it. Every
+ * face carries it unless told not to (feel: false); a face that prints carries both.
  * 1.1.0: a Treehopper front with `card.retired === true` prints `labels.retired` ("Retired") in its plate:
  * under the latin on the open card, at the plate's foot on the tile. Any other card gains no node.
  * 1.2.0, Treehopper's additions. Each is opt-in or Treehopper's CSS: unset, every face's markup is 1.1.0's.
@@ -356,7 +356,7 @@ const cardId = computed(() => (props.card.id != null ? String(props.card.id) : u
 const rootClass = computed(() => ttFaceClass(L.value, isBack.value ? 'back' : 'front', noimg.value) + (sweeping.value ? ' ttf-sweep' : ''))
 // Print, and the foot as a list of none or one (a v-for leaves no comment node when empty)
 const pr = computed(() => ttPrintOn(props.card, props.data || {}))
-// 1.24.0, the card feel: where the light and the press land (core ttFeelOn; unset, as print)
+// 1.24.0, the card feel: where the light and the press land (core ttFeelOn; unset, on since 1.25.0)
 const fe = computed(() => ttFeelOn(props.card, props.data || {}))
 const furn = computed(() => {
   if (!pr.value || isBack.value) return []
@@ -1241,7 +1241,7 @@ defineExpose({ sweep, el: root })
   .ttf[data-print] .ttf-grain { display: none; }               /* one grain: the stock's replaces the print's */
   /* The light that follows the phone: wide, faint, matte, over the front; a back's face is its own
      layer with the light under its text, so no line pales wherever the tilt takes it. 1.24.0: the feel's
-     (data-feel, core ttFeelOn), not the stock's; every face that prints carries it unless told otherwise */
+     (data-feel, core ttFeelOn), not the stock's; since 1.25.0 every face carries it unless told not to */
   [data-tt-light] .ttf[data-feel] .ttf-face::before {
     content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: inherit;
     background: radial-gradient(farthest-corner at var(--pc-lx, 30%) var(--pc-ly, 20%), rgba(255, 255, 255, .4), rgba(255, 255, 255, .14) 30%, rgba(255, 255, 255, 0) 58%, rgba(0, 0, 0, .035) 80%, rgba(0, 0, 0, .07));
