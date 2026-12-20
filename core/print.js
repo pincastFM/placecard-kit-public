@@ -8,8 +8,8 @@
  * - Light that follows the phone: root gets data-tt-light ("on"; "phone" once the phone's tilt arrives; "still" under
  *   reduced motion). The phone sets --pc-lx and --pc-ly on root (one light in the room, smoothed by a frame loop); while
  *   the phone gives nothing, the finger sets them on the face under it. On iOS the permission is asked once, inside the
- *   first click on a button or a print card anywhere on the page (a newcomer's Start, a veteran's first tap). The CSS
- *   (TtFace) draws it on the open card only.
+ *   first click on a button or a print card anywhere on the page (a newcomer's Start, a veteran's first tap),
+ *   unless the walker's answer is remembered (memory, below). The CSS (TtFace) draws it on the open card only.
  * - Finger tilt with weight: pressing a print face inside a `card` holder (TtStage's .tt-st-card) leans the face toward
  *   the finger, 8 deg at most, by its `rotate` (so the stage's flip and quiver on the holder compose with it), and marks
  *   the holder data-tt-held (the shadow spreads; a class would be lost to Vue's own on the holder). Release springs back
@@ -17,7 +17,203 @@
  *   (is-lifted) is not leaned. A holder a swipe is turning (TtCard's is-drag) lets go of the press at the next
  *   move, as a release would. root gets data-tt-tilt.
  * - Reduced motion: the light holds still, no tilt, no listeners.
+ * - memory (1.25.0): the walker's answer to iOS's motion question, kept as widely as the browser allows (Andrew,
+ *   2026-12-19, H1197 A: "store the setting at the most general level possible"). Default ttMotionMemory; false keeps
+ *   nothing; or the host's own { get, set } (get may return a promise). A stored 'no' means the kit never asks again
+ *   there and the light follows the finger; a stored 'yes' listens to the phone from the start and asks inside the first
+ *   tap only if no tilt has come (Safari keeps the permission itself, per host and per phone, and may have dropped it).
  */
+import { safeLocal } from './safeStorage.js'
+
+// ── the motion answer, remembered ──
+// ttMotionMemory keeps it in this host's storage (every experience on the host) and in a cookie on the widest domain
+// the browser accepts (every host under one site: likealocal.verythere.com and portland.verythere.com share one answer;
+// a public suffix such as vercel.app is refused by the browser, so a preview keeps it for its own host). The value is
+// the answer and the time it was given ('no.1766181600000'), so a later rule can read its age. Safari deletes both after
+// 7 days of use with no visit to the site; keep() writes them again on every page that runs the light.
+export const TT_MOTION_KEY = 'pc_motion'
+const MOTION_MAX_AGE = 400 * 86400
+const motionParse = (s) => {
+  const m = /^(yes|no)\.(\d{1,15})$/.exec(s == null ? '' : String(s))
+  return m ? { a: m[1], t: Number(m[2]), s: m[0] } : null
+}
+const motionWin = () => (typeof window !== 'undefined' && window.document ? window : null)
+function cookieRead (D, k) {
+  let all = ''
+  try { all = D.cookie || '' } catch (_) { return null }
+  for (const part of all.split(';')) {
+    const i = part.indexOf('=')
+    if (i > 0 && part.slice(0, i).trim() === k) return part.slice(i + 1).trim()
+  }
+  return null
+}
+// The domains to try, widest first, then the host alone (no Domain attribute: '')
+function cookieDomains (host) {
+  const out = []
+  if (host && !/^[\d.]+$/.test(host) && !host.includes(':')) {
+    const p = host.split('.')
+    for (let i = p.length - 2; i >= 1; i--) out.push(p.slice(i).join('.'))
+  }
+  out.push('')
+  return out
+}
+function cookieWrite (G, k, v, age) {
+  const D = G.document
+  const loc = G.location || {}
+  const tail = '; Path=/; Max-Age=' + age + '; SameSite=Lax' + (loc.protocol === 'https:' ? '; Secure' : '')
+  const host = String(loc.hostname || '')
+  try {
+    for (const d of cookieDomains(host)) {
+      if (!d) { D.cookie = k + '=' + v + tail; return }
+      // a probe first, so a host-only cookie of the same name can't pass for the domain's
+      const probe = k + '_p'
+      const pv = String(Date.now() % 1e6) + String(Math.random()).slice(2, 8)
+      D.cookie = probe + '=' + pv + '; Domain=' + d + '; Path=/; Max-Age=10; SameSite=Lax'
+      const ok = cookieRead(D, probe) === pv
+      D.cookie = probe + '=; Domain=' + d + '; Path=/; Max-Age=0; SameSite=Lax'
+      if (ok) {
+        D.cookie = k + '=' + v + '; Domain=' + d + tail
+        // one answer per site: a host-only copy left by an older visit would shadow it
+        D.cookie = k + '=; Path=/; Max-Age=0; SameSite=Lax'
+        return
+      }
+    }
+  } catch (_) { /* cookies refused: host storage alone */ }
+}
+function motionBest () {
+  const G = motionWin()
+  if (!G) return null
+  const l = motionParse(safeLocal.get(TT_MOTION_KEY))
+  const c = motionParse(cookieRead(G.document, TT_MOTION_KEY))
+  return !l ? c : !c ? l : (c.t > l.t ? c : l)
+}
+// one held value ('no.1766181600000'), written on this host and on the site
+function motionWrite (G, v) {
+  safeLocal.set(TT_MOTION_KEY, v)
+  cookieWrite(G, TT_MOTION_KEY, v, MOTION_MAX_AGE)
+}
+export const ttMotionMemory = {
+  /** 'yes', 'no', or null: the newer of this host's and the site's */
+  get () { const b = motionBest(); return b ? b.a : null },
+  /** keeps 'yes' or 'no', with the time now, on this host and on the site */
+  set (a) {
+    const G = motionWin()
+    if (!G || (a !== 'yes' && a !== 'no')) return
+    motionWrite(G, a + '.' + Date.now())
+  },
+  /** writes the answer it holds again, unchanged, on both (the site's answer reaches this host; Safari's clock restarts) */
+  keep () {
+    const G = motionWin()
+    const b = motionBest()
+    if (!G || !b) return
+    motionWrite(G, b.s)
+  },
+  /** forgets it on this host and on the site, so the next page asks again */
+  clear () {
+    const G = motionWin()
+    if (!G) return
+    safeLocal.remove(TT_MOTION_KEY)
+    const host = String((G.location || {}).hostname || '')
+    try {
+      for (const d of cookieDomains(host)) {
+        G.document.cookie = TT_MOTION_KEY + '=' + (d ? '; Domain=' + d : '') + '; Path=/; Max-Age=0; SameSite=Lax'
+      }
+    } catch (_) { /* cookies refused: nothing kept there */ }
+  }
+}
+
+// ── the motion answer, on the walker's account (1.26.0) ──
+// Andrew, 2026-12-19, H1204 "C: account + Treehopper": a signed-in walker's answer goes with them to every app and
+// phone where they sign in on id.pincast.fm. 2026-12-20, H1214 "C: no runs out after 30 days": a kept 'no' lapses
+// 30 days after it was given and the walker is asked again; a 'yes' keeps. The host serves one same-origin url:
+// GET 200 { motion, at } (or 204: nothing kept, or signed out), PUT { motion, at }, DELETE.
+export const TT_MOTION_NO_DAYS = 30
+const MOTION_NO_MS = TT_MOTION_NO_DAYS * 86400000
+const MOTION_WAIT_MS = 1200
+const motionRec = (a, t) => ({ a, t, s: a + '.' + t })
+const motionLapsed = r => !!r && r.a === 'no' && Date.now() - r.t > MOTION_NO_MS
+// url -> this page's one answer after the account was read (a promise): one GET however many cards mount
+const motionHeld = new Map()
+function motionSend (G, url, method, r) {
+  try {
+    const init = { method, credentials: 'same-origin', cache: 'no-store', keepalive: true }
+    if (r) { init.headers = { 'content-type': 'application/json' }; init.body = JSON.stringify({ motion: r.a, at: r.t }) }
+    // a refusal (401 signed out, 403 not linked) or no network leaves the site's answer standing
+    Promise.resolve(G.fetch(url, init)).catch(() => {})
+  } catch (_) { /* no fetch: the site's answer stands */ }
+}
+// the account's answer: { ok: true, r } when the url answered (r null on 204), { ok: false } on anything else
+function motionAccountRead (G, url) {
+  return new Promise((resolve) => {
+    let done = false
+    const end = (v) => { if (!done) { done = true; resolve(v) } }
+    let ac = null
+    try { ac = typeof G.AbortController === 'function' ? new G.AbortController() : null } catch (_) { ac = null }
+    const timer = G.setTimeout(() => { end({ ok: false }); try { if (ac) ac.abort() } catch (_) { /* gone */ } }, MOTION_WAIT_MS)
+    const fin = (v) => { G.clearTimeout(timer); end(v) }
+    try {
+      const init = { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' } }
+      if (ac) init.signal = ac.signal
+      Promise.resolve(G.fetch(url, init)).then((res) => {
+        if (!res) return fin({ ok: false })
+        if (res.status === 204) return fin({ ok: true, r: null })
+        if (res.status !== 200) return fin({ ok: false })
+        return Promise.resolve(res.json()).then((j) => {
+          const a = j && j.motion
+          const t = Number(j && j.at)
+          fin((a === 'yes' || a === 'no') && Number.isFinite(t) && t > 0 ? { ok: true, r: motionRec(a, Math.floor(t)) } : { ok: false })
+        })
+      }).catch(() => fin({ ok: false }))
+    } catch (_) { fin({ ok: false }) }
+  })
+}
+/**
+ * A memory for ttPrint kept on the walker's account and on the site (ttMotionMemory), the newer winning. get() reads
+ * both (the account within about 1.2 s, once per page load); an account answer newer than the site's is written down
+ * to the site, and a site answer newer than the account's goes up to it (the answer given before signing in). A 'no'
+ * older than TT_MOTION_NO_DAYS counts as none, so the next tap asks. Any failure of the account leaves the site's answer.
+ */
+export function ttMotionAccount (url) {
+  const take = r => (r && !motionLapsed(r) ? r.a : null)
+  return {
+    get () {
+      const G = motionWin()
+      if (!G || typeof G.fetch !== 'function') return take(motionBest())
+      let held = motionHeld.get(url)
+      if (!held) {
+        held = motionAccountRead(G, url).then(({ ok, r }) => {
+          const site = motionBest()
+          if (!ok) return site
+          if (r && (!site || r.t > site.t)) {
+            if (!motionLapsed(r)) motionWrite(G, r.s)
+            return r
+          }
+          if (site && (!r || site.t > r.t) && !motionLapsed(site)) motionSend(G, url, 'PUT', site)
+          return site || r
+        })
+        motionHeld.set(url, held)
+      }
+      return held.then(take)
+    },
+    set (a) {
+      const G = motionWin()
+      if (!G || (a !== 'yes' && a !== 'no')) return
+      const r = motionRec(a, Date.now())
+      motionWrite(G, r.s)
+      motionHeld.set(url, Promise.resolve(r))
+      if (typeof G.fetch === 'function') motionSend(G, url, 'PUT', r)
+    },
+    keep () { ttMotionMemory.keep() },
+    clear () {
+      const G = motionWin()
+      ttMotionMemory.clear()
+      if (!G) return
+      motionHeld.set(url, Promise.resolve(null))
+      if (typeof G.fetch === 'function') motionSend(G, url, 'DELETE', null)
+    }
+  }
+}
+
 export const TT_PRINT_SKIP = 'a, button, input, select, textarea, label, .ttf-bk-body'
 const FACE = '.ttf[data-print]'
 const MAX = 8
@@ -80,15 +276,30 @@ export function ttPrint(o = {}) {
     const listen = () => { if (!listening && !stopped) { listening = true; on(G, 'deviceorientation', onTilt, { passive: true }) } }
     const DOE = G.DeviceOrientationEvent
     if (DOE && typeof DOE.requestPermission === 'function') {
+      const mem = o.memory === false ? null : (o.memory && typeof o.memory === 'object' ? o.memory : ttMotionMemory)
+      const remember = (a) => { try { if (mem) mem.set(a) } catch (_) { /* the host's store refused */ } }
       let asked = false
+      let said = null
+      if (mem) {
+        const use = (a) => { if (stopped || asked) return; if (a === 'yes' || a === 'no') said = a; if (said === 'yes') listen() }
+        try {
+          const got = mem.get()
+          if (got && typeof got.then === 'function') got.then(use, () => {})
+          else use(got)
+          if (typeof mem.keep === 'function') mem.keep()
+        } catch (_) { /* the host's store refused: ask as if nothing were kept */ }
+      }
       on(D, 'click', (e) => {
-        if (asked) return
+        // a stored 'no' never asks; a stored 'yes' whose tilt already comes needs no asking
+        if (asked || motionOn || said === 'no') return
         const b = e.target && e.target.closest ? e.target.closest('button, ' + FACE) : null
         if (!b) return
         asked = true
         try {
-          Promise.resolve(DOE.requestPermission()).then((s) => { if (s === 'granted') listen() }).catch(() => {})
-        } catch (_) { /* not inside a gesture: no light from the phone */ }
+          Promise.resolve(DOE.requestPermission()).then((s) => {
+            if (s === 'granted') { remember('yes'); listen() } else if (s === 'denied') remember('no')
+          }).catch(() => {})
+        } catch (_) { /* not inside a gesture: no light from the phone, nothing kept */ }
       }, true)
     } else if (DOE) listen()
     // the finger, while the phone gives nothing: the highlight sits where the finger (or the pointer) is on that face

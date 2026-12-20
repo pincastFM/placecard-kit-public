@@ -83,7 +83,7 @@ With no host, there are no head entries, the distance unit is `mi` for the page,
 
 | Subpath | Holds |
 |---|---|
-| `core` | Framework-free ESM: the table's logic, piles, filters, the hand, face logic, map marks, the config and collection checks, the token and class lists, safe storage, the pack's look. Runs in Node. |
+| `core` | Framework-free ESM: the table's logic, piles, filters, the hand, face logic, map marks, the config and collection checks, the token and class lists, safe storage, the pack's look, the print motion (`ttPrint`), and from 1.13.1 the motion answer kept on the site (`ttMotionMemory`) and on the walker's account (`ttMotionAccount`). Runs in Node. |
 | `vue` | `createTabletop`, `Tabletop`, `TtTable`, `TtFace`, `TtCard`, `TtStage`, `TtRail`, `TtRuler`, `TtSearch`, `TtDay`, `TtPath`, `TtPack`, the moderation parts (`TtReport`, `TtModChip`, `TtModHide`, `TtModSwitches`, `TtModQueue`), `useTtTable`, `useTtHand` and the host hooks. Vue `>=3.3.4 <4` is the one peer; the `.vue` files ship as source. `vue/*.vue` and `vue/*.js` import one file at a time. |
 | `css/*` | `table.css` (the mechanics tokens and every rule; reads tokens only), `themes/cardroom.css` (the Card room theme), `cardroom.css` (the two joined; `TtTable` loads it), `moderation.css` (the moderation parts, `--tt-mod-*` tokens only). |
 | `planner` | The plan record (version 2), its validator and `upgradeV1()`, the `path` and `day` solvers, `planInput`, `DayRules`, the Directions adapter's interface, the transit router's interface and its OpenTripPlanner helpers (`buildOtpPlanQuery`, `otpPlanToLegs`, `decodePolyline`), and the clock helpers the time rule reads (`wallOf`, `epochOf`, `clockAt`, 1.8.0). Server-safe, no map library. |
@@ -98,6 +98,13 @@ With no host, there are no head entries, the distance unit is `mi` for the page,
 Every JavaScript subpath exports `CONTRACT_VERSION`, and a kit test fails when any of them differs from `package.json`'s version.
 
 What stays in each app: its source adapters (for registry data, its `registry` options), its `DayRules` values, its map, its theme, its words, the numbers in its arrival rules, and the code that reads its own routes.
+
+### The motion answer (1.13.1)
+
+`ttPrint` (in `core`) runs the light and the press on the cards that print (`.ttf[data-print]`). On iOS it asks for motion access inside the first tap on a button or a print card. From 1.13.1 it keeps the walker's answer.
+
+- **`memory`** (an option of `ttPrint`): where the walker's answer to iOS's motion question is kept (Andrew, 2026-12-19, H1197 A: "store the setting at the most general level possible"). The default, `ttMotionMemory` (in `core`), keeps it in the host's site storage and in a cookie on the widest domain the browser accepts, so every host under one site shares it (likealocal.verythere.com, portland.verythere.com and verythere.com share one answer). A host under a public suffix, such as a vercel.app preview, keeps it for itself. After a "no", no page there asks again and the light follows the finger. After a "yes", the kit listens to the phone from the page's start, and the first tap asks only if no tilt has come: Safari keeps the permission itself, per host and per phone, and may have dropped it. The value is the answer and the time it was given (`TT_MOTION_KEY`, `pc_motion`, `no.1766181600000`), a first-party preference with no person in it. The newer of the two places wins, and each page that runs the light writes it again, since Safari deletes both after 7 days of use with no visit. `ttMotionMemory.clear()` forgets it. `false` keeps nothing (1.13.0's way). A host's own `{ get, set }` keeps it elsewhere; its `get` may return a promise. `light: false`, reduced motion and a phone that never asks (Android) never read or write it.
+- **`ttMotionAccount(url)`** (in `core`): a `memory` for `ttPrint` that keeps the answer on the walker's Pincast account as well as on the site, so a walker signed in on id.pincast.fm is asked once for every app and every phone (Andrew, 2026-12-19, H1204 "C: account + Treehopper"). The host serves one same-origin `url`: `GET` answers 200 `{ motion, at }` (`'yes'` or `'no'`, and the time it was given in ms) or 204 (nothing kept, or signed out); `PUT` takes `{ motion, at }`; `DELETE` forgets it. The page reads the account once, however many cards mount, and waits about 1.2 s for it. The newer answer wins: an account answer newer than the site's is written down to the site, and a site answer newer than the account's goes up to it, which lifts an answer given before signing in. A "no" counts for 30 days from when it was given (`TT_MOTION_NO_DAYS`; Andrew, 2026-12-20, H1214 "C: no runs out after 30 days"). After that the next tap asks again. A "yes" keeps. A timeout, a network failure or a refusal (401 signed out, 403) leaves the site's answer, and nothing on the card changes (H1205 A). `clear()` forgets it on the site and the account. A host opts in with `ttPrint({ memory: ttMotionAccount('/api/me/motion') })`. `ttMotionMemory` stays the default, and a "no" kept there alone does not run out.
 
 ### The `registry` subpath
 
@@ -119,11 +126,12 @@ What stays in each app: its source adapters (for registry data, its `registry` o
 
 ## 4. What apps override, and what they never override
 
-**Apps override:** the data (`source`, and the `registry` options that map it), the faces (the kit's, or their own by `base` or `component`), the theme tokens, the map, the labels, the links, the solver rules (`DayRules`), the arrival rules (`ArrivalRule`), what is offered (modes, groups, sorts, filters, starting widths), and the hand's store and key.
+**Apps override:** the data (`source`, and the `registry` options that map it), the faces (the kit's, or their own by `base` or `component`), the theme tokens, the map, the labels, the links, the solver rules (`DayRules`), the arrival rules (`ArrivalRule`), what is offered (modes, groups, sorts, filters, starting widths), the store of the motion answer (`ttPrint`'s `memory`, 1.13.1), and the hand's store and key.
 
 **Apps never override:**
 
 - the mechanics and motion: piles, the deal, the flip, the slider's stops and snap, gestures, reduced motion, the layout breakpoint
+- the walker's motion answer, kept across a site (`ttMotionMemory`, 1.13.1) and, where the host opts in, on the walker's account (`ttMotionAccount`, 1.13.1)
 - the card and hand shapes, and the record's shape
 - what a filter means (an app may hide a facet, never redefine it)
 - the `tt-` and `ttf-` class names (`TT_CLASSES`), and the 15 mechanics tokens (section 5)
@@ -316,3 +324,9 @@ What each version added:
   - `solvePath`'s `opts.paceAddMin` (section 8, read with `paceSpaced` on, on a line): in each stretch the card that adds the least to the trip planned so far, only when it adds `paceAddMin` minutes or less on the estimate, and none past the line's end. The plan's `pace` adds `addMin`.
   - `TtPath`: `headTotal` (the summary's number is the trip with its stops, rounded up as the clocks line is) (section 7). Off until its prop is given: without it the number and markup are 1.12.0's.
   - No new export: `PaceRead` gains the two fields. Each option is off until it is given: with all three off, every plan, call and markup is 1.12.0's. No record, class, label, emit or face changes.
+- **1.13.1:** the walker's answer to iOS's motion question kept, on the site and on the walker's account (section 3, "The motion answer"). This is 1.25.0's `memory` option and `ttMotionMemory` and 1.26.0's `ttMotionAccount`, carried back to the 1.13 line for apps that stay on it; nothing else from 1.14.0 to 1.26.0 comes with it. It adds functions, constants and an option, which is a minor's kind of change, and takes a patch number because 1.14.0 is already taken. On npm it carries the tag `kit-1-13`, and `latest` stays on the newest release.
+  - `core`: `ttMotionMemory`, `TT_MOTION_KEY`, `ttMotionAccount(url)` and `TT_MOTION_NO_DAYS` (30), with types, and `ttPrint`'s `memory` option. The code is the main line's line for line, apart from the main line's later light options; on this line `light` is still on or off, and the cards that print are still found by `data-print`.
+  - One default changes: on iOS, `ttPrint` keeps the walker's answer on the site from 1.13.1 on. A walker who answered "no" is not asked again on that site, and the light follows the finger; after a "yes" the light follows the phone from the start. `ttPrint({ memory: false })` keeps 1.13.0's way, asking on every page.
+  - The account is opt-in: `ttPrint({ memory: ttMotionAccount('/api/me/motion') })`, with the host serving that url (Andrew, 2026-12-19, H1204 "C: account + Treehopper"; 2026-12-20, H1214 "C: no runs out after 30 days"). A "no" kept on the account counts for 30 days.
+  - No markup, class, token, label, record or emit changes, and every golden holds.
+  - The main line carries the same as 1.25.0 (the site) and 1.26.0 (the account).

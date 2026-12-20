@@ -1,6 +1,38 @@
 // Types for core/print.js: the shared card's light and finger tilt. Does nothing without a window.
 
 export declare const TT_PRINT_SKIP: string
+/** 1.25.0: the key of the remembered motion answer, in this host's storage and in the site's cookie */
+export declare const TT_MOTION_KEY: string
+export type TtMotionAnswer = 'yes' | 'no'
+export interface TtMotionStore {
+  get(): TtMotionAnswer | null | Promise<TtMotionAnswer | null>
+  set(a: TtMotionAnswer): void
+  /** optional: write the held answer again (ttMotionMemory refreshes Safari's 7-day clock with it) */
+  keep?(): void
+}
+/** 1.25.0: the default store: this host's storage and a cookie on the widest domain the browser accepts; the newer wins */
+export declare const ttMotionMemory: {
+  get(): TtMotionAnswer | null
+  set(a: TtMotionAnswer): void
+  keep(): void
+  /** forgets it on this host and on the site, so the next page asks again */
+  clear(): void
+}
+/** 1.26.0: days a kept 'no' holds in ttMotionAccount before the walker is asked again (Andrew, 2026-12-20, H1214 C) */
+export declare const TT_MOTION_NO_DAYS: number
+/** 1.26.0: the store ttMotionAccount returns. get() resolves once the account answers, or after about 1.2 s */
+export interface TtMotionAccountStore {
+  get(): TtMotionAnswer | null | Promise<TtMotionAnswer | null>
+  set(a: TtMotionAnswer): void
+  keep(): void
+  /** forgets it on this host, on the site and on the account */
+  clear(): void
+}
+/** 1.26.0: the walker's motion answer kept on their account through a same-origin url (GET 200 { motion, at } or 204,
+ *  PUT { motion, at }, DELETE) and on the site (ttMotionMemory), the newer winning. A 'no' lapses after
+ *  TT_MOTION_NO_DAYS; a network failure, a timeout or a refusal leaves the site's answer. A host opts in with
+ *  ttPrint({ memory: ttMotionAccount('/api/me/motion') }) */
+export declare function ttMotionAccount(url: string): TtMotionAccountStore
 export interface TtPrintOptions {
   /** default true */
   light?: boolean
@@ -8,6 +40,11 @@ export interface TtPrintOptions {
   tilt?: boolean
   /** default <html> */
   root?: HTMLElement
+  /** 1.25.0: where the walker's answer to iOS's motion question is kept. Default ttMotionMemory (this host and the
+   *  site's cookie); false keeps nothing; or the host's own store, whose get may return a promise. A stored 'no' never
+   *  asks again (the light follows the finger); a stored 'yes' listens from the start and asks only if no tilt comes.
+   *  1.26.0: ttMotionAccount(url) keeps it on the signed-in walker's account too. */
+  memory?: false | TtMotionStore
   /** the holder a press leans, default '.tt-st-card' */
   card?: string
   /** controls and text left alone, default TT_PRINT_SKIP */

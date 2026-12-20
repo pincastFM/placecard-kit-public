@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { TtFace, TtTable, setTtHost } from '../../vue/index.js'
-import { TT_ICON, TT_RMARK, ttPrint } from '../../core/index.js'
+import { TT_ICON, TT_RMARK, ttPrint, ttMotionMemory } from '../../core/index.js'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
@@ -29,6 +29,7 @@ beforeEach(() => {
   window.cancelAnimationFrame = () => {}
   setTtHost({ head: vi.fn(), distUnit: null })
   try { localStorage.clear() } catch { /* none */ }
+  ttMotionMemory.clear() // 1.13.1: the motion answer is kept; each test starts with none
 })
 afterEach(() => {
   setTtHost({ head: null, distUnit: null })
