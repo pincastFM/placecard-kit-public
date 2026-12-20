@@ -335,6 +335,11 @@ html[data-tt-locked]{overflow:hidden}
 .tt-st-wrap:has(> .tt-st-card > .ttf:is([data-print],[data-feel])){transition:filter 180ms ease-out;
   filter:var(--pc-rest, drop-shadow(0 18px 36px rgba(0,0,0,.55)) drop-shadow(0 2px 2px rgba(0,0,0,.5)))}
 .tt-st-wrap:has(> .tt-st-card:is(.is-lifted,[data-tt-held]) > .ttf:is([data-print],[data-feel])){filter:var(--pc-lift, drop-shadow(0 30px 52px rgba(0,0,0,.55)) drop-shadow(0 4px 6px rgba(0,0,0,.45)))}
+/* 1.25.1: a card that feels and doesn't print (the face on top) keeps the app's stage shadow (--shadow-stage), at rest
+   and held, as it had before 1.25.0 gave every face data-feel; a theme's --pc-rest and --pc-lift still win. A card that
+   prints keeps the rules above */
+.tt-st-wrap:has(> .tt-st-card > .ttf[data-feel]:not([data-print],.is-under)){filter:var(--pc-rest, var(--shadow-stage, drop-shadow(0 18px 36px rgba(0,0,0,.55)) drop-shadow(0 2px 2px rgba(0,0,0,.5))))}
+.tt-st-wrap:has(> .tt-st-card:is(.is-lifted,[data-tt-held]) > .ttf[data-feel]:not([data-print],.is-under)){filter:var(--pc-lift, var(--shadow-stage, drop-shadow(0 30px 52px rgba(0,0,0,.55)) drop-shadow(0 4px 6px rgba(0,0,0,.45))))}
 .tt-st-card:has(> .ttf:is([data-print],[data-feel])){border-radius:4px;filter:none;transform-style:preserve-3d}
 .tt-st-card.is-lifted:has(> .ttf[data-print])::before,.tt-st-card.is-lifted:has(> .ttf[data-print])::after{
   content:"";position:absolute;top:1px;bottom:1px;width:var(--pc-stock-t, 4px);transform:rotateY(90deg);pointer-events:none;
@@ -358,7 +363,10 @@ html[data-tt-locked]{overflow:hidden}
 .tt-st-back > span{overflow:hidden;text-overflow:ellipsis;padding-top:1px}
 .tt-st-back::before{content:"";position:absolute;inset:-8px -4px}
 .tt-st-act.is-over .tt-st-nav{visibility:hidden}
-.tt-st-act{width:var(--cw);display:flex;align-items:center;gap:8px;margin-top:14px}
+/* 1.25.1: the action row paints above the card's shadow (the wrap is positioned and filtered, so it painted over the
+   unpositioned row). isolation makes the row a stacking context painted after the wrap in tree order without a
+   containing block, so the laptop's prev and next keep their places beside the card */
+.tt-st-act{width:var(--cw);display:flex;align-items:center;gap:8px;margin-top:14px;isolation:isolate}
 .tt-st-nav{width:44px;height:48px;flex:none;display:grid;place-items:center;border-radius:var(--r-1);border:1px solid var(--line-2);color:var(--chrome)}
 .tt-st-nav:disabled{opacity:.3;cursor:default}
 .tt-st-go{flex:1;min-width:0;height:48px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;--nr:7px;
