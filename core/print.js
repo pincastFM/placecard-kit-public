@@ -90,6 +90,11 @@ function motionBest () {
   const c = motionParse(cookieRead(G.document, TT_MOTION_KEY))
   return !l ? c : !c ? l : (c.t > l.t ? c : l)
 }
+// one held value ('no.1766181600000'), written on this host and on the site
+function motionWrite (G, v) {
+  safeLocal.set(TT_MOTION_KEY, v)
+  cookieWrite(G, TT_MOTION_KEY, v, MOTION_MAX_AGE)
+}
 export const ttMotionMemory = {
   /** 'yes', 'no', or null: the newer of this host's and the site's */
   get () { const b = motionBest(); return b ? b.a : null },
@@ -97,17 +102,14 @@ export const ttMotionMemory = {
   set (a) {
     const G = motionWin()
     if (!G || (a !== 'yes' && a !== 'no')) return
-    const v = a + '.' + Date.now()
-    safeLocal.set(TT_MOTION_KEY, v)
-    cookieWrite(G, TT_MOTION_KEY, v, MOTION_MAX_AGE)
+    motionWrite(G, a + '.' + Date.now())
   },
   /** writes the answer it holds again, unchanged, on both (the site's answer reaches this host; Safari's clock restarts) */
   keep () {
     const G = motionWin()
     const b = motionBest()
     if (!G || !b) return
-    safeLocal.set(TT_MOTION_KEY, b.s)
-    cookieWrite(G, TT_MOTION_KEY, b.s, MOTION_MAX_AGE)
+    motionWrite(G, b.s)
   },
   /** forgets it on this host and on the site, so the next page asks again */
   clear () {
@@ -120,6 +122,98 @@ export const ttMotionMemory = {
         G.document.cookie = TT_MOTION_KEY + '=' + (d ? '; Domain=' + d : '') + '; Path=/; Max-Age=0; SameSite=Lax'
       }
     } catch (_) { /* cookies refused: nothing kept there */ }
+  }
+}
+
+// ── the motion answer, on the walker's account (1.26.0) ──
+// Andrew, 2026-12-19, H1204 "C: account + Treehopper": a signed-in walker's answer goes with them to every app and
+// phone where they sign in on id.pincast.fm. 2026-12-20, H1214 "C: no runs out after 30 days": a kept 'no' lapses
+// 30 days after it was given and the walker is asked again; a 'yes' keeps. The host serves one same-origin url:
+// GET 200 { motion, at } (or 204: nothing kept, or signed out), PUT { motion, at }, DELETE.
+export const TT_MOTION_NO_DAYS = 30
+const MOTION_NO_MS = TT_MOTION_NO_DAYS * 86400000
+const MOTION_WAIT_MS = 1200
+const motionRec = (a, t) => ({ a, t, s: a + '.' + t })
+const motionLapsed = r => !!r && r.a === 'no' && Date.now() - r.t > MOTION_NO_MS
+// url -> this page's one answer after the account was read (a promise): one GET however many cards mount
+const motionHeld = new Map()
+function motionSend (G, url, method, r) {
+  try {
+    const init = { method, credentials: 'same-origin', cache: 'no-store', keepalive: true }
+    if (r) { init.headers = { 'content-type': 'application/json' }; init.body = JSON.stringify({ motion: r.a, at: r.t }) }
+    // a refusal (401 signed out, 403 not linked) or no network leaves the site's answer standing
+    Promise.resolve(G.fetch(url, init)).catch(() => {})
+  } catch (_) { /* no fetch: the site's answer stands */ }
+}
+// the account's answer: { ok: true, r } when the url answered (r null on 204), { ok: false } on anything else
+function motionAccountRead (G, url) {
+  return new Promise((resolve) => {
+    let done = false
+    const end = (v) => { if (!done) { done = true; resolve(v) } }
+    let ac = null
+    try { ac = typeof G.AbortController === 'function' ? new G.AbortController() : null } catch (_) { ac = null }
+    const timer = G.setTimeout(() => { end({ ok: false }); try { if (ac) ac.abort() } catch (_) { /* gone */ } }, MOTION_WAIT_MS)
+    const fin = (v) => { G.clearTimeout(timer); end(v) }
+    try {
+      const init = { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' } }
+      if (ac) init.signal = ac.signal
+      Promise.resolve(G.fetch(url, init)).then((res) => {
+        if (!res) return fin({ ok: false })
+        if (res.status === 204) return fin({ ok: true, r: null })
+        if (res.status !== 200) return fin({ ok: false })
+        return Promise.resolve(res.json()).then((j) => {
+          const a = j && j.motion
+          const t = Number(j && j.at)
+          fin((a === 'yes' || a === 'no') && Number.isFinite(t) && t > 0 ? { ok: true, r: motionRec(a, Math.floor(t)) } : { ok: false })
+        })
+      }).catch(() => fin({ ok: false }))
+    } catch (_) { fin({ ok: false }) }
+  })
+}
+/**
+ * A memory for ttPrint kept on the walker's account and on the site (ttMotionMemory), the newer winning. get() reads
+ * both (the account within about 1.2 s, once per page load); an account answer newer than the site's is written down
+ * to the site, and a site answer newer than the account's goes up to it (the answer given before signing in). A 'no'
+ * older than TT_MOTION_NO_DAYS counts as none, so the next tap asks. Any failure of the account leaves the site's answer.
+ */
+export function ttMotionAccount (url) {
+  const take = r => (r && !motionLapsed(r) ? r.a : null)
+  return {
+    get () {
+      const G = motionWin()
+      if (!G || typeof G.fetch !== 'function') return take(motionBest())
+      let held = motionHeld.get(url)
+      if (!held) {
+        held = motionAccountRead(G, url).then(({ ok, r }) => {
+          const site = motionBest()
+          if (!ok) return site
+          if (r && (!site || r.t > site.t)) {
+            if (!motionLapsed(r)) motionWrite(G, r.s)
+            return r
+          }
+          if (site && (!r || site.t > r.t) && !motionLapsed(site)) motionSend(G, url, 'PUT', site)
+          return site || r
+        })
+        motionHeld.set(url, held)
+      }
+      return held.then(take)
+    },
+    set (a) {
+      const G = motionWin()
+      if (!G || (a !== 'yes' && a !== 'no')) return
+      const r = motionRec(a, Date.now())
+      motionWrite(G, r.s)
+      motionHeld.set(url, Promise.resolve(r))
+      if (typeof G.fetch === 'function') motionSend(G, url, 'PUT', r)
+    },
+    keep () { ttMotionMemory.keep() },
+    clear () {
+      const G = motionWin()
+      ttMotionMemory.clear()
+      if (!G) return
+      motionHeld.set(url, Promise.resolve(null))
+      if (typeof G.fetch === 'function') motionSend(G, url, 'DELETE', null)
+    }
   }
 }
 
