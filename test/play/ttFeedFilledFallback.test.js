@@ -13,7 +13,7 @@ describe('feed.css: a filled control is never white on white', () => {
   const css = read('css/feed.css')
 
   it('no rule fills its background with its own currentColor while it sets its own color', () => {
-    const bad = rules(css).filter((r) => /background:\s*var\(--tt-act,\s*currentColor\)/.test(r.body) && /(^|;|\s)color:/.test(r.body))
+    const bad = rules(css).filter((r) => /background:\s*var\(--tt-[\w-]+,\s*currentColor\)/.test(r.body) && /(^|;|\s)color:/.test(r.body))
     expect(bad.map((r) => r.sel)).toEqual([])
   })
 

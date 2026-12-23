@@ -22,8 +22,10 @@ describe('milestone rules', () => {
   it('writes the receipt honestly: posts wait for approval, a full set is entered', () => {
     const p = milestoneReceipt('posts', g('posts', 3, 3, 1), w)
     expect(p.head).toBe('Three posts')
-    expect(p.rows.map((r) => [r.k, r.v])).toEqual([['Drawing', 'Posts'], ['Prize', '[prize description]'], ['Entry', 'Pending approval']])
-    expect(milestoneReceipt('posts', g('posts', 3, 3, 0), w).rows[2].v).toBe('Entered')
+    expect(p.rows.map((r) => [r.k, r.v])).toEqual([['Drawing', 'Posts'], ['Entry', 'Pending approval']])
+    expect(milestoneReceipt('posts', g('posts', 3, 3, 0), w).rows[1].v).toBe('Entered')
+    const own = milestoneReceipt('posts', g('posts', 3, 3, 0), ttFeedWords({ prize: 'A boat ride' }))
+    expect(own.rows.map((r) => r.v)).toEqual(['Posts', 'A boat ride', 'Entered'])
     const c = milestoneReceipt('cards', g('cards', 12, 12), w, 'A night at the inn')
     expect(c).toMatchObject({ head: 'Set complete', num: '12', seal: 'Set seal' })
     expect(c.rows.map((r) => r.v)).toEqual(['Cards', 'A night at the inn', 'Entered'])
@@ -80,14 +82,14 @@ describe('goal rules', () => {
   })
   it('maps the server progress, posts on send', () => {
     const [c, p] = progressGoals({ cards: { have: 5, of: 12 }, posts: { sent: 4, approved: 2 } }, w)
-    expect(c).toMatchObject({ key: 'cards', have: 5, of: 12, prize: '[prize description]' })
+    expect(c).toMatchObject({ key: 'cards', have: 5, of: 12, prize: '' })
     expect(p).toMatchObject({ key: 'posts', have: 3, pending: 1, of: 3, where: 'At any stop' })
   })
   it('fills holes and keeps a missing one visible', () => {
     expect(ttFill('{n} to go', { n: 2 })).toBe('2 to go')
     expect(ttFill('{n} to go', {})).toBe('{n} to go')
     expect(ttFeedWords({ cards: 'Karten' }).cards).toBe('Karten')
-    expect(TT_FEED_LABELS.prize).toBe('[prize description]')
+    expect(TT_FEED_LABELS.prize).toBe('')
   })
   it('nests the rings inside the seal', () => {
     const geom = sealGeometry(40, [12, 3])

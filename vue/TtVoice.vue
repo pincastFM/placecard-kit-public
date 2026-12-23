@@ -14,7 +14,7 @@
  * The feed's own voice player (the voice slot's default in TtFeed and TtComposer): play or pause, a track, the time.
  * A host with its own player fills the slot instead. Emits 'play' as playback starts, so a host can pause narration.
  */
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ttFeedWords } from '../play/ttFeed.js'
 
 const props = defineProps({ src: { type: String, required: true }, labels: { type: Object, default: null } })
@@ -24,19 +24,30 @@ const playing = ref(false)
 const cur = ref(0)
 const dur = ref(0)
 let a = null
+let from = null
 const fmt = (s) => { const n = Math.max(0, Math.floor(s || 0)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` }
 const clock = computed(() => fmt(playing.value || cur.value ? cur.value : dur.value))
 const frac = computed(() => (dur.value > 0 ? Math.min(1, cur.value / dur.value) : 0))
-function audio() {
-  if (a) return a
-  a = new Audio(props.src)
-  a.preload = 'metadata'
-  a.addEventListener('loadedmetadata', () => { if (Number.isFinite(a.duration)) dur.value = a.duration })
-  a.addEventListener('timeupdate', () => { cur.value = a.currentTime })
-  a.addEventListener('ended', () => { playing.value = false; cur.value = 0 })
-  a.addEventListener('pause', () => { playing.value = false })
-  return a
+// A new `src` (a refreshed signed link) never cuts off a note that is playing: the next play uses it.
+function fresh() {
+  if (!a || playing.value || from === props.src) return
+  a = null; cur.value = 0; dur.value = 0
 }
+function audio() {
+  fresh()
+  if (a) return a
+  from = props.src
+  const el = new Audio(from)
+  a = el
+  el.preload = 'metadata'
+  const on = (k, f) => el.addEventListener(k, () => { if (a === el) f() }) // a replaced note says nothing more
+  on('loadedmetadata', () => { if (Number.isFinite(el.duration)) dur.value = el.duration })
+  on('timeupdate', () => { cur.value = el.currentTime })
+  on('ended', () => { playing.value = false; cur.value = 0 })
+  on('pause', () => { playing.value = false })
+  return el
+}
+watch(() => props.src, fresh)
 function toggle() {
   const el = audio()
   if (playing.value) { el.pause(); return }

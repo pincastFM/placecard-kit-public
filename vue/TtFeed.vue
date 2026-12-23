@@ -72,7 +72,7 @@
       </template>
     </ul>
 
-    <TtComposer :open="!!composing" :reply="!!(composing && composing.parent)" :kinds="kinds"
+    <TtComposer :open="!!composing" :reply="!!(composing && composing.parent)" :target="composing && composing.parent ? composing.parent.id : null" :kinds="kinds"
       :title="composeTitle" :name-field="nameField" :submit="submit" :on-record="onRecord"
       :focus-in="!!(composing && composing.keys)" :from="root" :labels="labels" @close="composing = null">
       <template #voice="{ src }"><slot name="voice" :src="src" :item="null"><TtVoice :src="src" :labels="labels" /></slot></template>

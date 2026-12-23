@@ -176,7 +176,7 @@
 /* An editor's post or reply: EDITOR first in the byline, a small filled pill in the card's ink (700, capitals,
    letter-spacing .12em, radius 2px), then the name, then the date. */
 .tt-fd-editor { display: inline-flex; align-items: center; padding: 3px 5px; border-radius: 2px; font-size: 11px; font-weight: 700;
-  line-height: 1; letter-spacing: .12em; text-transform: uppercase; background: var(--tt-ink, currentColor); color: var(--tt-paper, Canvas); }
+  line-height: 1; letter-spacing: .12em; text-transform: uppercase; background: var(--tt-ink, CanvasText); color: var(--tt-paper, Canvas); }
 
 /* TtReaction: the stamp, outline at rest, filled in act when on; 44 px target */
 .tt-feed .tt-react { display: inline-flex; align-items: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 6px; border: 0;
@@ -194,7 +194,7 @@
 .tt-voice { display: flex; align-items: center; gap: 10px; max-width: 320px; min-height: 44px; padding-right: 14px; border-radius: 999px;
   background: var(--tt-bed, color-mix(in srgb, currentColor 6%, transparent)); }
 .tt-feed .tt-voice-btn { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%;
-  cursor: pointer; background: var(--tt-ink, currentColor); color: var(--tt-paper, Canvas); }
+  cursor: pointer; background: var(--tt-ink, CanvasText); color: var(--tt-paper, Canvas); }
 .tt-voice-track { flex: 1 1 auto; height: 3px; overflow: hidden; border-radius: 2px; background: var(--tt-rule, color-mix(in srgb, currentColor 16%, transparent)); }
 .tt-voice-track i { display: block; height: 100%; transform-origin: left center; background: var(--tt-ink, currentColor); }
 .tt-voice-t { font: 12px/1 var(--tt-font-num, ui-monospace, monospace); font-variant-numeric: tabular-nums; color: var(--tt-ink-2, inherit); }

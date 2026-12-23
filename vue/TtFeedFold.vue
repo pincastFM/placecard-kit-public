@@ -343,7 +343,15 @@ function poseChain(arr, a, pw) {
 
 // Open from outside (v-model), Esc, resize, a pull on the strip
 watch(() => props.open, (v) => { if ((v ? 1 : 0) !== target) go(v ? 1 : 0, true) }) // a host's press: focus goes in once flat
-watch(form, () => { if (raf) { cancelAnimationFrame(raf); raf = 0 } clearMap(); clearPanels(); folding = false; render(p) })
+// A new form (a resized window, a turned phone): the new form's elements are in the page by now ('post'), and a fold
+// that was under way carries on from the same p.
+watch(form, () => {
+  if (raf) { cancelAnimationFrame(raf); raf = 0 }
+  clearMap(); clearPanels(); folding = false
+  if (sheet.value) Object.assign(sheet.value.style, { clipPath: '', opacity: '', transform: '' })
+  measureAvoid()
+  if (p !== target) { enter(); render(p); run() } else render(p)
+}, { flush: 'post' })
 watch(() => props.anchor, () => { if (!raf) render(p) }, { deep: true })
 
 function onKey(e) {

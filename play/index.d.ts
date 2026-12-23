@@ -282,6 +282,7 @@ export interface TtFeedLabels {
   readonly close: string
   readonly notSent: string
   readonly photoFailed: string
+  readonly voiceFailed: string
   readonly micUnavailable: string
   readonly now: string
   readonly minAgo: string

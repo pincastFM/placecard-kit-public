@@ -11,7 +11,7 @@ export const TT_FEED_LABELS = Object.freeze({
   entered: 'Entered',
   waiting: '{n} pending',
   entrants: '{n} entered',
-  prize: '[prize description]',
+  prize: '', // the host's own words; empty, no prize is printed
   anyStop: 'At any stop',
   yourSet: 'Your set',
   goalAria: '{label} {have} of {of}',
@@ -70,6 +70,7 @@ export const TT_FEED_LABELS = Object.freeze({
   close: 'Close',
   notSent: 'Not sent',
   photoFailed: 'Photo failed',
+  voiceFailed: 'Voice note failed',
   micUnavailable: 'Mic unavailable',
   // Times: under a minute, minutes, hours, then the date in this locale
   now: 'now',
@@ -278,11 +279,12 @@ export function milestoneDue(before, after) {
 export function milestoneReceipt(kind, goal, w, prize) {
   const s = goalState(goal)
   const posts = kind === 'posts'
+  const won = prize != null && prize !== '' ? prize : w.prize
   return {
     head: goal && goal.receipt && goal.receipt.head ? goal.receipt.head : posts ? ttFill(w.postsHead, { word: ttNumberWord(s.of), n: s.of }) : ttFill(w.cardsHead, { n: s.of }),
     rows: goal && goal.receipt && Array.isArray(goal.receipt.rows) ? goal.receipt.rows : [
       { key: 'drawing', k: w.drawingKey, v: posts ? w.postsDrawing : w.cardsDrawing },
-      { key: 'prize', k: w.prizeKey, v: prize != null && prize !== '' ? prize : w.prize },
+      ...(won ? [{ key: 'prize', k: w.prizeKey, v: won }] : []),
       { key: 'entry', k: w.entryKey, v: s.entered ? w.entered : w.pendingApproval },
     ],
     seal: posts ? w.postsSeal : w.cardsSeal,
