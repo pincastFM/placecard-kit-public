@@ -1,5 +1,5 @@
 <template>
-  <section v-if="isClosed" class="tt-feed tt-pl" :aria-label="play.ask" :data-type="play.type" :data-state="viewState">
+  <section v-if="isClosed" ref="root" class="tt-feed tt-pl" :aria-label="play.ask" :data-type="play.type" :data-state="viewState">
     <template v-if="viewState === 'failed'">
       <p class="tt-pl-ask">{{ play.ask }}</p>
       <p class="tt-pl-note" role="status">
@@ -19,7 +19,7 @@
 
     <template v-else-if="viewState === 'answered'">
       <p class="tt-pl-ask">{{ play.ask }}</p>
-      <p v-if="play.type === 'challenge'" class="tt-pl-done">{{ doneWord }}</p>
+      <p v-if="play.type === 'challenge'" ref="result" class="tt-pl-done" tabindex="-1">{{ doneWord }}</p>
       <template v-else>
         <figure v-if="resolvedPhoto" class="tt-pl-fig">
           <img class="tt-pl-photo" :src="resolvedPhoto.url" :alt="resolvedPhoto.alt" loading="lazy" decoding="async" />
@@ -34,7 +34,7 @@
             </span>
           </li>
         </ul>
-        <p v-if="hasVerdict" class="tt-pl-verdict" :class="storedAnswer.correct ? 'is-right' : 'is-wrong'">
+        <p v-if="hasVerdict" ref="result" class="tt-pl-verdict" tabindex="-1" :class="storedAnswer.correct ? 'is-right' : 'is-wrong'">
           {{ storedAnswer.correct ? w.right : w.notQuite }}
         </p>
         <p v-if="storedAnswer.explain" class="tt-pl-explain">{{ storedAnswer.explain }}</p>
@@ -82,7 +82,7 @@
  * stored answer the host resolves even when its choice differs from what was sent. A changed `play.id` resets the
  * part and ignores any late response for the old id.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { cardPlayIsClosed } from '../play/cardPlay.js'
 import { ttPlayWords } from '../play/ttPlay.js'
 
@@ -120,6 +120,8 @@ const resolvedPhoto = computed(() => {
   return null
 })
 
+const root = ref(null)
+const result = ref(null)
 const picked = ref('')
 const busy = ref(false)
 const err = ref('')
@@ -179,6 +181,8 @@ async function send() {
   }
   const mySeq = seq
   const myId = props.play.id
+  // The form leaves with the answer: a keyboard's or a screen reader's place moves to the result, not to the page's top
+  const inside = Boolean(root.value && root.value.contains(document.activeElement))
   busy.value = true
   err.value = ''
   try {
@@ -197,6 +201,7 @@ async function send() {
     }
     busy.value = false
     localAnswer.value = stored
+    if (inside) nextTick(() => { if (mySeq === seq && result.value) result.value.focus({ preventScroll: true }) })
     emit('answered', stored)
   } catch (e) {
     if (mySeq !== seq) return

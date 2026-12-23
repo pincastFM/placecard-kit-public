@@ -278,12 +278,13 @@
 .tt-fold-pan::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--tt-crease, 0);
   background: linear-gradient(to bottom, color-mix(in srgb, var(--tt-ink, #000) 26%, transparent), transparent 45%); }
 
-/* Updates count pill: over the card's top right corner, outside the art.
+/* On the button only: the table and the stage draw their own color dot as span.tt-mk.
+   Updates count pill: over the card's top right corner, outside the art.
    The host's card is the containing block (position: relative). A 48 px button; the pill inside it is 26 px tall. */
-.tt-mk { position: absolute; z-index: 7; top: -17px; right: -17px; min-width: 48px; height: 48px; display: flex; align-items: center;
+button.tt-mk { position: absolute; z-index: 7; top: -17px; right: -17px; min-width: 48px; height: 48px; display: flex; align-items: center;
   justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; font: inherit; }
-.tt-mk:focus-visible { outline: none; }
-.tt-mk:focus-visible .tt-mk-v { outline: 3px solid var(--tt-ink, currentColor); outline-offset: 3px; }
+button.tt-mk:focus-visible { outline: none; }
+button.tt-mk:focus-visible .tt-mk-v { outline: 3px solid var(--tt-ink, currentColor); outline-offset: 3px; }
 .tt-mk-v { display: inline-flex; height: 26px; border-radius: 999px; overflow: hidden; white-space: nowrap;
   box-shadow: 0 0 0 2.5px var(--tt-paper, #fff), 0 3px 8px rgba(0, 0, 0, .28);
   font: 700 13px/26px var(--tt-font, Helvetica, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif); font-variant-numeric: tabular-nums; }
@@ -291,18 +292,18 @@
 .tt-mk-you { padding: 0 9px; letter-spacing: .02em; background: var(--tt-ink, #1B2620); color: var(--tt-paper, #fff); }
 .tt-mk-you + .tt-mk-n { box-shadow: inset 1.5px 0 0 var(--tt-paper, #fff); }
 .tt-mk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.tt-mk.is-pop .tt-mk-v { animation: tt-mk-pop 260ms cubic-bezier(.2, .9, .25, 1.2) both; }
+button.tt-mk.is-pop .tt-mk-v { animation: tt-mk-pop 260ms cubic-bezier(.2, .9, .25, 1.2) both; }
 @keyframes tt-mk-pop { 0% { transform: scale(.3); opacity: 0; } 65% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); } }
 /* in a list row: in the row's flow, before Open */
-.tt-mk.is-inl { position: relative; top: auto; right: auto; min-width: 44px; height: 44px; flex-shrink: 0; }
-@media (prefers-reduced-motion: reduce) { .tt-mk.is-pop .tt-mk-v { animation: none; } }
+button.tt-mk.is-inl { position: relative; top: auto; right: auto; min-width: 44px; height: 44px; flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) { button.tt-mk.is-pop .tt-mk-v { animation: none; } }
 
 /* TtPlay: one closed play (quiz, truefalse, photoq, challenge) on a card's back.
    Uses the nine role tokens with the same fallbacks; targets 44 px or more; readable at 300 px wide. */
 .tt-pl { display: block; padding: 12px 0; }
 .tt-pl-form { margin: 0; }
 .tt-pl-set { margin: 0; padding: 0; border: 0; min-width: 0; }
-.tt-pl-ask { display: block; width: 100%; margin: 0; padding: 0; font: 700 16px/1.35 var(--tt-font-head, inherit);
+.tt-pl-ask { display: block; width: 100%; margin: 0; padding: 0; font-family: var(--tt-font-head, inherit); font-size: 16px; font-weight: 700; line-height: 1.35;
   color: var(--tt-ink, inherit); overflow-wrap: anywhere; }
 .tt-pl-fig { margin: 10px 0 0; }
 .tt-pl-photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px;
@@ -335,6 +336,7 @@
   border: 1px solid var(--tt-rule, color-mix(in srgb, currentColor 24%, transparent)); }
 .tt-pl-tag.is-right { background: var(--tt-ink, CanvasText); color: var(--tt-paper, Canvas); border-color: transparent; }
 .tt-pl-verdict { margin: 10px 0 0; font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--tt-ink, inherit); }
+.tt-pl-verdict:focus, .tt-pl-done:focus { outline: none; }
 .tt-pl-verdict.is-wrong { color: var(--tt-act, inherit); }
 .tt-pl-explain { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--tt-ink-2, inherit); overflow-wrap: anywhere; }
 .tt-pl-done { margin: 10px 0 0; font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--tt-ink, inherit); }

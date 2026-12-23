@@ -118,6 +118,11 @@ describe('kit boundary: no network calls or host API paths in new files', () => 
     }
   })
 
+  it("css/feed.css never styles the kit's own color dot (span.tt-mk in the table and the stage)", () => {
+    const bare = ttCssRules(read('css/feed.css')).flatMap((r) => r.selectors).filter((q) => /(^|[^\w-])(?<!button)\.tt-mk(?![\w-])/.test(q))
+    expect(bare).toEqual([])
+  })
+
   it('css/feed.css reads identically under ttCssRules and postcss', () => {
     const css = read('css/feed.css')
     const want = viaPostcss(css)

@@ -350,6 +350,37 @@ describe('TtPlay: sending guards, failures, stored answers, and play changes', (
     expect(wr.emitted('answered')).toBeUndefined()
   })
 
+  it('a changed play.id ignores a late failure of the old send: no line, and the new send stays under way', async () => {
+    const calls = []
+    const request = vi.fn(() => new Promise((res, rej) => { calls.push({ res, rej }) }))
+    const wr = mount(TtPlay, { props: { play: QUIZ, state: { held: true, answer: null }, request } })
+    await wr.findAll('input.tt-pl-radio')[0].setValue(true)
+    await wr.find('form').trigger('submit')
+    await wr.setProps({ play: { ...QUIZ, id: 'play-quiz-2' } })
+    await wr.findAll('input.tt-pl-radio')[1].setValue(true)
+    await wr.find('form').trigger('submit')
+    calls[0].rej(new Error('offline'))
+    await flushPromises()
+    expect(wr.find('.tt-pl-err').exists()).toBe(false)
+    expect(wr.find('button.tt-pl-send').attributes('aria-busy')).toBe('true')
+  })
+
+  it('moves focus from the form to the result, and takes none when the focus was elsewhere', async () => {
+    const answer = { choice: 'a', correct: true, answer: 'a', explain: null }
+    for (const [play, sel] of [[QUIZ, '.tt-pl-verdict'], [{ id: 'c1', rev: 1, type: 'challenge', ask: 'Find the bell.' }, '.tt-pl-done']]) {
+      for (const inside of [true, false]) {
+        const wr = mount(TtPlay, { attachTo: document.body, props: { play, state: { held: true, answer: null }, request: async () => answer } })
+        if (play === QUIZ) await wr.findAll('input.tt-pl-radio')[0].setValue(true)
+        document.activeElement.blur()
+        if (inside) wr.find('button.tt-pl-send').element.focus()
+        await wr.find(play === QUIZ ? 'form' : 'button.tt-pl-send').trigger(play === QUIZ ? 'submit' : 'click')
+        await flushPromises()
+        expect(document.activeElement === wr.find(sel).element, `${play.type} ${inside}`).toBe(inside)
+        wr.unmount()
+      }
+    }
+  })
+
   it('allows overriding every word through labels', () => {
     const wr = mount(TtPlay, {
       props: {
