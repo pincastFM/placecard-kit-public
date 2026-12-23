@@ -15,15 +15,34 @@ let RM = false
 window.matchMedia = q => ({ matches: /reduce/.test(q) && RM, media: q, addEventListener() {}, removeEventListener() {} })
 
 const anims = []
+const liveAnims = new Set()
+let animClock = 0
 let rafQ = []
 const realST = globalThis.setTimeout
 
 beforeEach(() => {
   RM = false
   anims.length = 0
+  liveAnims.clear()
+  animClock = 0
   rafQ = []
-  Element.prototype.animate = function (kf, o) {
-    const a = { el: this, kf, o, onfinish: null, cancel: vi.fn(), finish: vi.fn() }
+  Element.prototype.animate = function (kf, o = {}) {
+    const a = {
+      el: this, kf, o,
+      end: animClock + (o.duration || 0),
+      finished: false,
+      cancelled: false,
+      onfinish: null,
+      cancel: vi.fn(() => {
+        if (a.cancelled) return
+        a.cancelled = true
+        liveAnims.delete(a)
+        const i = anims.indexOf(a)
+        if (i >= 0) anims.splice(i, 1)
+      }),
+      finish: vi.fn(),
+    }
+    liveAnims.add(a)
     anims.push(a)
     return a
   }
@@ -47,12 +66,32 @@ const frames = (n = 400) => {
   }
 }
 const flush = () => new Promise(r => realST(r, 0))
+const finishAnim = async (a) => {
+  const i = anims.indexOf(a)
+  if (i >= 0) anims.splice(i, 1)
+  if (a.cancelled || a.finished) return
+  a.finished = true
+  if (!a.o || a.o.fill !== 'forwards') liveAnims.delete(a)
+  if (a.onfinish) await a.onfinish()
+}
 const settle = async () => {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 12; i++) {
     await Promise.resolve()
     await flush()
     if (!anims.length) return
-    anims.splice(0).forEach(a => a.onfinish && a.onfinish())
+    for (const a of anims.splice(0)) await finishAnim(a)
+  }
+  await flush()
+}
+const drainAnims = async () => {
+  for (let i = 0; i < 30; i++) {
+    await Promise.resolve()
+    await flush()
+    if (!anims.length) break
+    anims.sort((a, b) => a.end - b.end)
+    const a = anims.shift()
+    animClock = a.end
+    await finishAnim(a)
   }
   await flush()
 }
@@ -68,7 +107,7 @@ function cardDom(backCls = 'ttf-back', bodyCls = 'ttf-bk-body') {
   document.body.innerHTML =
     '<div id="host">' +
       '<div id="card" tabindex="0">' +
-        '<div class="face-front"><span class="art">front</span></div>' +
+        '<div class="face-front"><span class="art">front</span><a class="lnk" href="#x">go</a></div>' +
         `<div class="${backCls}"><span class="bhead">head</span><div class="${bodyCls}"><span class="txt">story</span></div></div>` +
       '</div>' +
     '</div>'
@@ -240,6 +279,53 @@ describe('ttTurn swipe (1.27.0)', () => {
     await settle()
     expect(t.side()).toBe('back')
     t.stop()
+  })
+
+  it('pointercancel calls drag(false) for default hosts and leaves it out only for the swipe-false off axis', async () => {
+    // Default host (nothing new passed): drag(false) is called on every pointercancel
+    const d1 = cardDom()
+    const drag1 = vi.fn()
+    const t1 = ttTurn({ el: d1.el, drag: drag1 })
+
+    ptr(d1.el, 'pointercancel', 100, 10)
+    expect(drag1).toHaveBeenLastCalledWith(false)
+    expect(drag1).toHaveBeenCalledTimes(1)
+
+    ptr(d1.el, 'pointerdown', 100, 10)
+    ptr(d1.el, 'pointercancel', 100, 10)
+    expect(drag1).toHaveBeenLastCalledWith(false)
+    expect(drag1).toHaveBeenCalledTimes(2)
+
+    ptr(d1.el, 'pointerdown', 100, 10)
+    ptr(d1.el, 'pointermove', 100, 40)
+    ptr(d1.el, 'pointercancel', 100, 40)
+    expect(drag1).toHaveBeenLastCalledWith(false)
+    expect(drag1).toHaveBeenCalledTimes(3)
+
+    ptr(d1.el, 'pointerdown', 100, 10)
+    ptr(d1.el, 'pointermove', 150, 10)
+    ptr(d1.el, 'pointercancel', 150, 10)
+    expect(drag1.mock.calls.slice(3)).toEqual([[true], [false]])
+    await drainAnims()
+    expect(liveAnims.size).toBe(0)
+    t1.stop()
+
+    // swipe: false leaves drag(false) out only for the 'off' axis
+    const d2 = cardDom()
+    const drag2 = vi.fn()
+    const t2 = ttTurn({ el: d2.el, swipe: false, drag: drag2 })
+
+    ptr(d2.el, 'pointerdown', 100, 10)
+    ptr(d2.el, 'pointermove', 150, 10)
+    ptr(d2.el, 'pointercancel', 150, 10)
+    expect(drag2).not.toHaveBeenCalled()
+
+    ptr(d2.el, 'pointerdown', 100, 10)
+    ptr(d2.el, 'pointermove', 100, 40)
+    ptr(d2.el, 'pointercancel', 100, 40)
+    expect(drag2).toHaveBeenCalledTimes(1)
+    expect(drag2).toHaveBeenLastCalledWith(false)
+    t2.stop()
   })
 })
 
@@ -547,17 +633,22 @@ describe('ttTurn to(side, { instant: true }) (1.27.0)', () => {
     t.stop()
   })
 
-  it('during a live swipe: cancels drag/lift/angle, releases pointer, ignores release, and turns normally after', async () => {
-    const { el } = cardDom()
+  it('during a live swipe: cancels drag/lift/angle, releases pointer, swallows release click, leaves non-drag click alone, and turns normally after', async () => {
+    const { host, el } = cardDom()
     const rel = vi.fn()
     el.releasePointerCapture = rel
+    const hostClick = vi.fn()
+    const linkClick = vi.fn()
+    const lnk = el.querySelector('.lnk')
+    host.addEventListener('click', hostClick)
+    lnk.addEventListener('click', linkClick)
     const change = vi.fn()
     const turnstart = vi.fn()
     const t = ttTurn({ el, change, turnstart })
 
     // Drag past 90 degrees so cur has already flipped to back mid-swipe
-    ptr(el, 'pointerdown', 100)
-    ptr(el, 'pointermove', 280)
+    ptr(lnk, 'pointerdown', 100)
+    ptr(lnk, 'pointermove', 280)
     expect(t.side()).toBe('back')
     expect(t.turning()).toBe(true)
     expect(el.classList.contains('is-drag')).toBe(true)
@@ -575,19 +666,30 @@ describe('ttTurn to(side, { instant: true }) (1.27.0)', () => {
     expect(change).not.toHaveBeenCalled()
     expect(turnstart).not.toHaveBeenCalled()
 
-    // Further move and release of that pointer do nothing
-    ptr(el, 'pointermove', 290)
-    ptr(el, 'pointerup', 290)
+    // Further move and release of that spent swipe do not turn, and swallow the click that follows
+    ptr(lnk, 'pointermove', 290)
+    ptr(lnk, 'pointerup', 290)
+    const swipeClick = new MouseEvent('click', { bubbles: true, cancelable: true })
+    lnk.dispatchEvent(swipeClick)
+    expect(linkClick).not.toHaveBeenCalled()
+    expect(hostClick).not.toHaveBeenCalled()
+    expect(swipeClick.defaultPrevented).toBe(true)
     expect(anims).toHaveLength(0)
     expect(t.side()).toBe('front')
     expect(t.turning()).toBe(false)
     expect(change).not.toHaveBeenCalled()
+    await flush()
 
-    // Pointer down (before moving 8 px) when instant lands also does not turn on release
-    ptr(el, 'pointerdown', 100)
+    // Pointer down (not yet a drag) when instant lands: no turn on release, and its click reaches link and host untouched
+    ptr(lnk, 'pointerdown', 100)
     t.to('back', { instant: true })
     expect(t.side()).toBe('back')
-    ptr(el, 'pointerup', 100)
+    ptr(lnk, 'pointerup', 100)
+    const pressClick = new MouseEvent('click', { bubbles: true, cancelable: true })
+    lnk.dispatchEvent(pressClick)
+    expect(linkClick).toHaveBeenCalledTimes(1)
+    expect(hostClick).toHaveBeenCalledTimes(1)
+    expect(pressClick.defaultPrevented).toBe(false)
     expect(anims).toHaveLength(0)
     expect(t.side()).toBe('back')
 
@@ -596,8 +698,194 @@ describe('ttTurn to(side, { instant: true }) (1.27.0)', () => {
     ptr(el, 'pointerup', 100)
     await settle()
     expect(t.side()).toBe('front')
+    expect(liveAnims.size).toBe(0)
     t.stop()
   })
+
+  it('overlapping turns keep every live animation tracked even after one turn calls done(), so instant cancels all', async () => {
+    // Case A: short pull (30 px) + Enter + release: Enter cleared ang, so release's settle calls done() synchronously while enterA1 is still live
+    const { el } = cardDom()
+    const t = ttTurn({ el })
+
+    ptr(el, 'pointerdown', 100)
+    ptr(el, 'pointermove', 130)
+    key(el, 'Enter')
+    const enterA1 = anims[0]
+    const savedA1 = enterA1.onfinish
+    ptr(el, 'pointerup', 130)
+    expect(liveAnims.has(enterA1)).toBe(true)
+
+    // Instant landing must still cancel enterA1 (proving done() did not empty running)
+    t.to('front', { instant: true })
+    expect(enterA1.cancel).toHaveBeenCalled()
+    expect(liveAnims.size).toBe(0)
+    expect(t.side()).toBe('front')
+    expect(t.turning()).toBe(false)
+    expect(el.classList.contains('is-lifted')).toBe(false)
+    expect(el.classList.contains('is-drag')).toBe(false)
+
+    // Stale callback and queued tick from done() must do nothing
+    await savedA1()
+    await drainAnims()
+    expect(liveAnims.size).toBe(0)
+    expect(t.side()).toBe('front')
+
+    // Case B: swipe + Enter + move + release: both enterA1 (230 ms, fill: forwards) and settle (80 ms) run; settle finishes first and calls done() while enterA1 stays live
+    ptr(el, 'pointerdown', 100)
+    ptr(el, 'pointermove', 130)
+    key(el, 'Enter')
+    const bA1 = anims[0]
+    ptr(el, 'pointermove', 140)
+    ptr(el, 'pointerup', 140)
+    expect(anims).toHaveLength(2)
+    expect(liveAnims.size).toBe(2)
+    const settleAnim = anims.find(a => a !== bA1)
+    await finishAnim(settleAnim)
+    expect(liveAnims.has(bA1)).toBe(true)
+
+    t.to('front', { instant: true })
+    expect(bA1.cancel).toHaveBeenCalled()
+    expect(liveAnims.size).toBe(0)
+    expect(t.side()).toBe('front')
+    expect(t.turning()).toBe(false)
+
+    // Case C: long pull (150 px) + Enter + release: instant cancels both filled a1 animations at once
+    ptr(el, 'pointerdown', 100)
+    ptr(el, 'pointermove', 250)
+    key(el, 'Enter')
+    ptr(el, 'pointerup', 250)
+    expect(liveAnims.size).toBe(2)
+    t.to('front', { instant: true })
+    expect(liveAnims.size).toBe(0)
+    expect(t.side()).toBe('front')
+    expect(t.turning()).toBe(false)
+    t.stop()
+  })
+})
+
+describe('ttTurn overlapping turns match 2e06488 (1.27.0)', () => {
+  // Expected hook sequences recorded directly from a run of 2e06488's core/turn.js under the same real-list animation clock
+  const CASES = [
+    {
+      name: 'swipe + Enter + release, short pull (30 px), normal motion',
+      trigger: 'enter', dx: 30, rm: false, tickBeforeRelease: false,
+      expected: [
+        ['drag', true], ['lift', true], ['turnstart', 'back'], ['change', 'back'], ['lift', true],
+        ['drag', false], ['lift', true], ['lift', false], ['lift', true],
+        ['show', 'back'], ['show', 'back'], ['lift', false], ['lift', false],
+      ],
+    },
+    {
+      name: 'swipe + Enter + release, short pull (30 px), reduced motion',
+      trigger: 'enter', dx: 30, rm: true, tickBeforeRelease: false,
+      expected: [
+        ['drag', true], ['turnstart', 'back'], ['change', 'back'], ['fading', 'front'], ['show', 'back'],
+        ['drag', false], ['fading', null], ['lift', false],
+      ],
+    },
+    {
+      name: 'swipe + Enter + release, long pull (150 px), normal motion',
+      trigger: 'enter', dx: 150, rm: false, tickBeforeRelease: false,
+      expected: [
+        ['drag', true], ['lift', true], ['turnstart', 'back'], ['change', 'back'], ['lift', true],
+        ['drag', false], ['turnstart', 'back'], ['change', 'back'], ['lift', true],
+        ['show', 'back'], ['show', 'back'], ['lift', false], ['lift', false],
+      ],
+    },
+    {
+      name: 'swipe + Enter + release, long pull (150 px), reduced motion (immediate release)',
+      trigger: 'enter', dx: 150, rm: true, tickBeforeRelease: false,
+      expected: [
+        ['drag', true], ['turnstart', 'back'], ['change', 'back'], ['fading', 'front'], ['show', 'back'],
+        ['drag', false], ['turnstart', 'back'], ['change', 'back'], ['lift', false], ['fading', null], ['lift', false],
+      ],
+    },
+    {
+      name: 'swipe + Enter + release, long pull (150 px), reduced motion (after crossfade starts)',
+      trigger: 'enter', dx: 150, rm: true, tickBeforeRelease: true,
+      expected: [
+        ['drag', true], ['turnstart', 'back'], ['change', 'back'], ['fading', 'front'], ['show', 'back'],
+        ['drag', false], ['turnstart', 'back'], ['change', 'back'], ['lift', false], ['fading', null], ['lift', false],
+      ],
+    },
+    {
+      name: 'swipe + to() + release, short pull (30 px), normal motion',
+      trigger: 'to', dx: 30, rm: false, tickBeforeRelease: false,
+      expected: [
+        ['drag', true], ['lift', true], ['lift', true],
+        ['drag', false], ['lift', true], ['lift', false], ['lift', true],
+        ['show', 'back'], ['show', 'back'], ['lift', false], ['lift', false],
+      ],
+    },
+    {
+      name: 'swipe + to() + release, short pull (30 px), reduced motion',
+      trigger: 'to', dx: 30, rm: true, tickBeforeRelease: false,
+      expected: [
+        ['drag', true], ['fading', 'front'], ['show', 'back'],
+        ['drag', false], ['fading', null], ['lift', false],
+      ],
+    },
+    {
+      name: 'swipe + to() + release, long pull (150 px), normal motion',
+      trigger: 'to', dx: 150, rm: false, tickBeforeRelease: false,
+      expected: [
+        ['drag', true], ['lift', true], ['lift', true],
+        ['drag', false], ['turnstart', 'back'], ['change', 'back'], ['lift', true],
+        ['show', 'back'], ['show', 'back'], ['lift', false], ['lift', false],
+      ],
+    },
+    {
+      name: 'swipe + to() + release, long pull (150 px), reduced motion (immediate release)',
+      trigger: 'to', dx: 150, rm: true, tickBeforeRelease: false,
+      expected: [
+        ['drag', true], ['fading', 'front'], ['show', 'back'],
+        ['drag', false], ['turnstart', 'back'], ['change', 'back'], ['lift', false], ['fading', null], ['lift', false],
+      ],
+    },
+    {
+      name: 'swipe + to() + release, long pull (150 px), reduced motion (after crossfade starts)',
+      trigger: 'to', dx: 150, rm: true, tickBeforeRelease: true,
+      expected: [
+        ['drag', true], ['fading', 'front'], ['show', 'back'],
+        ['drag', false], ['turnstart', 'back'], ['change', 'back'], ['lift', false], ['fading', null], ['lift', false],
+      ],
+    },
+  ]
+
+  for (const c of CASES) {
+    it(c.name, async () => {
+      RM = c.rm
+      const { el } = cardDom()
+      const log = []
+      const t = ttTurn({
+        el,
+        change: s => log.push(['change', s]),
+        turnstart: p => log.push(['turnstart', p.to]),
+        lift: on => { el.classList.toggle('is-lifted', on); log.push(['lift', on]) },
+        drag: on => { el.classList.toggle('is-drag', on); log.push(['drag', on]) },
+        fading: s => { if (s) el.setAttribute('data-fading', s); else el.removeAttribute('data-fading'); log.push(['fading', s]) },
+        show: s => { el.setAttribute('data-side', s); log.push(['show', s]) },
+      })
+
+      ptr(el, 'pointerdown', 100)
+      ptr(el, 'pointermove', 100 + c.dx)
+      if (c.trigger === 'enter') key(el, 'Enter')
+      else t.to('back')
+      if (c.tickBeforeRelease) { await Promise.resolve(); await flush() }
+      ptr(el, 'pointerup', 100 + c.dx)
+
+      await drainAnims()
+
+      expect(liveAnims.size).toBe(0)
+      expect(el.hasAttribute('data-fading')).toBe(false)
+      expect(el.classList.contains('is-lifted')).toBe(false)
+      expect(el.classList.contains('is-drag')).toBe(false)
+      expect(t.turning()).toBe(false)
+      expect(t.side()).toBe('back')
+      expect(log).toEqual(c.expected)
+      t.stop()
+    })
+  }
 })
 
 describe('ttPrint face (1.27.0)', () => {

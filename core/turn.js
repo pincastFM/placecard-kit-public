@@ -88,14 +88,17 @@ export function ttTurn(o = {}) {
   let ang = null // the angle under the thumb, null at rest
   let keyTurn = false // with keyFocus: the turn under way came from Enter or Space
   let gen = 0
-  let running = []
+  const running = new Set()
+  const track = (a) => { running.add(a); return a }
+  const drop = (a) => { running.delete(a) }
   const setSide = (s) => { cur = s; show(s) }
   const setAngle = (v) => { ang = v; angle(v) }
   const setDrag = (on) => { dragging = on; drag(on) }
   const setLift = (on) => { isLifted = on; lift(on) }
   const setFading = (s) => { fadingSide = s; fading(s) }
   const cancelAnims = () => {
-    for (const a of running.splice(0)) {
+    for (const a of [...running]) {
+      running.delete(a)
       try { a.onfinish = null } catch (_) { /* read-only */ }
       try { a.cancel() } catch (_) { /* gone */ }
     }
@@ -114,7 +117,7 @@ export function ttTurn(o = {}) {
   }
   // from v degrees (the thumb's, 0 at rest) to target at rest, the first half toward dir's edge
   function turn(target, v = 0, dir = 1) {
-    const g = ++gen
+    const g = gen
     busy = true
     if (isReduced()) { fade(target, g); return }
     if (typeof el.animate !== 'function') { setSide(target); setAngle(null); done(g); return }
@@ -122,25 +125,23 @@ export function ttTurn(o = {}) {
     if (cur === target) {
       setAngle(null)
       if (Math.abs(v) < 0.5) { done(g); return }
-      const a = el.animate([{ transform: T(v) }, { transform: T(0) }], { duration: Math.max(80, Math.round(290 * Math.abs(v) / 90)), easing: CR_EASE.end })
-      running = [a]
-      a.onfinish = () => { if (g === gen) done(g) }
+      const a = track(el.animate([{ transform: T(v) }, { transform: T(0) }], { duration: Math.max(80, Math.round(290 * Math.abs(v) / 90)), easing: CR_EASE.end }))
+      a.onfinish = () => { drop(a); if (g === gen) done(g) }
       return
     }
-    const a1 = el.animate([{ transform: T(v) }, { transform: T(dir * 90) }], {
+    const a1 = track(el.animate([{ transform: T(v) }, { transform: T(dir * 90) }], {
       duration: v ? Math.max(60, Math.round(230 * (90 - Math.abs(v)) / 90)) : 230, easing: CR_EASE.in, fill: 'forwards',
-    })
-    running = [a1]
+    }))
     setAngle(null)
     a1.onfinish = async () => {
       if (g !== gen) return
       setSide(target)
       await tick()
       if (g !== gen) return
-      const a2 = el.animate([{ transform: T(-dir * 90) }, { transform: T(0) }], { duration: 290, easing: CR_EASE.end })
+      const a2 = track(el.animate([{ transform: T(-dir * 90) }, { transform: T(0) }], { duration: 290, easing: CR_EASE.end }))
+      drop(a1)
       a1.cancel()
-      running = [a2]
-      a2.onfinish = () => { if (g === gen) done(g) }
+      a2.onfinish = () => { drop(a2); if (g === gen) done(g) }
     }
   }
   // reduced motion: the two sides crossfade
@@ -155,14 +156,12 @@ export function ttTurn(o = {}) {
     const fIn = face(target)
     const fOut = face(from)
     if (!fIn || !fOut || typeof fIn.animate !== 'function') { setFading(null); done(g); return }
-    const out = fOut.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: CR_EASE.settle, fill: 'forwards' })
-    const inn = fIn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: CR_EASE.settle })
-    running = [out, inn]
-    inn.onfinish = () => { if (g !== gen) return; setFading(null); out.cancel(); done(g) }
+    const out = track(fOut.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: CR_EASE.settle, fill: 'forwards' }))
+    const inn = track(fIn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: CR_EASE.settle }))
+    inn.onfinish = () => { drop(inn); drop(out); if (g !== gen) return; setFading(null); out.cancel(); done(g) }
   }
   function done(g) {
     if (g !== gen) return
-    running.length = 0
     busy = false
     setLift(false)
     // keyFocus: a turn by keys has landed
@@ -173,12 +172,16 @@ export function ttTurn(o = {}) {
   function to(v, opt) {
     const s = norm(v)
     if (opt && opt.instant) {
-      if (!busy && !dragging && ang == null && !isLifted && fadingSide == null && s === cur && s === want) return
+      if (!busy && !running.size && !dragging && ang == null && !isLifted && fadingSide == null && s === cur && s === want) return
       gen++
       cancelAnims()
       if (pd) {
-        if (pd.axis === 'x') try { el.releasePointerCapture(pd.id) } catch (_) { /* not captured */ }
-        pd = null
+        if (pd.axis === 'x') {
+          try { el.releasePointerCapture(pd.id) } catch (_) { /* not captured */ }
+          pd.axis = 'skip'
+        } else if (pd.axis !== 'skip' && pd.axis !== 'off') {
+          pd = null
+        }
       }
       keyTurn = false
       busy = false
@@ -272,7 +275,7 @@ export function ttTurn(o = {}) {
   function onCancel() {
     const p = pd
     pd = null
-    if (dragging) setDrag(false)
+    if (!p || p.axis !== 'off') setDrag(false)
     if (p && p.axis === 'x' && !busy && !p.rm) { const v = ang || 0; turn(p.from, v, Math.sign(v) || 1) }
   }
   function onKey(e) {
