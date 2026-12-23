@@ -25,12 +25,13 @@ const cur = ref(0)
 const dur = ref(0)
 let a = null
 let from = null
+let starting = false // play() was called and has not answered: that element is about to sound
 const fmt = (s) => { const n = Math.max(0, Math.floor(s || 0)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` }
 const clock = computed(() => fmt(playing.value || cur.value ? cur.value : dur.value))
 const frac = computed(() => (dur.value > 0 ? Math.min(1, cur.value / dur.value) : 0))
-// A new `src` (a refreshed signed link) never cuts off a note that is playing: the next play uses it.
+// A new `src` (a refreshed signed link) never cuts off a note that is playing or about to: the next play uses it.
 function fresh() {
-  if (!a || playing.value || from === props.src) return
+  if (!a || starting || playing.value || from === props.src) return
   a = null; cur.value = 0; dur.value = 0
 }
 function audio() {
@@ -52,7 +53,8 @@ function toggle() {
   const el = audio()
   if (playing.value) { el.pause(); return }
   emit('play')
-  el.play().then(() => { playing.value = true }).catch(() => { playing.value = false })
+  starting = true
+  el.play().then(() => { starting = false; playing.value = true }).catch(() => { starting = false; playing.value = false })
 }
 onBeforeUnmount(() => { try { a?.pause() } catch (e) { /* gone */ } a = null })
 </script>
