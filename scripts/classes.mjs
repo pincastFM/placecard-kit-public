@@ -2,7 +2,7 @@
 // templates (static class, :class string literals, Transition and TransitionGroup names with Vue's suffixes), the
 // components' scripts (string literals, less head keys: a literal right after `key:`), the face's root classes
 // (core/face.js ttFaceClass over every side, face and face theme), and its stylesheets (css/table.css,
-// css/themes/cardroom.css, css/moderation.css, the components' <style> blocks). Conformance checks an
+// css/themes/cardroom.css, css/moderation.css, css/feel.css, the components' <style> blocks). Conformance checks an
 // instance's stylesheets and markup against it (CONTRACT.md).
 // Run: npm run classes. test/conformance/classes.test.js rebuilds the list and fails when the file is stale.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -21,7 +21,12 @@ export function kitClasses(root = ROOT) {
   const set = new Set()
   const add = (c) => { if (NS.test(c)) set.add(c) }
   const words = (expr) => { for (const m of String(expr).matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) m[2].split(/\s+/).forEach(add) }
-  const sheets = [readFileSync(`${root}/css/table.css`, 'utf8'), readFileSync(`${root}/css/themes/cardroom.css`, 'utf8'), readFileSync(`${root}/css/moderation.css`, 'utf8')]
+  const sheets = [
+    readFileSync(`${root}/css/table.css`, 'utf8'),
+    readFileSync(`${root}/css/themes/cardroom.css`, 'utf8'),
+    readFileSync(`${root}/css/moderation.css`, 'utf8'),
+    readFileSync(`${root}/css/feel.css`, 'utf8'),
+  ]
   const walk = (node) => {
     if (node.type === 1) {
       const transition = /^(Transition|TransitionGroup|transition|transition-group)$/.test(node.tag)

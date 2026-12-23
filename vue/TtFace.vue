@@ -1239,16 +1239,7 @@ defineExpose({ sweep, el: root })
     background-image: var(--tp-noise); background-size: 160px 160px; mix-blend-mode: multiply; opacity: var(--tp-grain);
   }
   .ttf[data-print] .ttf-grain { display: none; }               /* one grain: the stock's replaces the print's */
-  /* The light that follows the phone: wide, faint, matte, over the front; a back's face is its own
-     layer with the light under its text, so no line pales wherever the tilt takes it. 1.24.0: the feel's
-     (data-feel, core ttFeelOn), not the stock's; since 1.25.0 every face carries it unless told not to */
-  [data-tt-light] .ttf[data-feel] .ttf-face::before {
-    content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: inherit;
-    background: radial-gradient(farthest-corner at var(--pc-lx, 30%) var(--pc-ly, 20%), rgba(255, 255, 255, .4), rgba(255, 255, 255, .14) 30%, rgba(255, 255, 255, 0) 58%, rgba(0, 0, 0, .035) 80%, rgba(0, 0, 0, .07));
-    mix-blend-mode: soft-light;
-  }
-  [data-tt-light] .ttf-back[data-feel] .ttf-face { isolation: isolate; }
-  [data-tt-light] .ttf-back[data-feel] .ttf-face::before { z-index: -1; }
+  /* The light layer lives in css/feel.css (1.27.0), loaded below via <style src> */
   /* The foot: collector number, rarity glyph, the art's credit (moved here from the art), copyright */
   .ttf[data-print] .ttf-furn {
     position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: calc(1px + 1.3cqi);
@@ -1811,3 +1802,5 @@ a.ttf-credit:focus-visible, a.ttf-bk-credit:focus-visible { outline: 2px solid c
   .ttf-pc.ttf-back[data-large] .ttf-pc-foot > .ttf-furn-cp { order: 3; flex: 1 0 100%; min-width: 0; }
 }
 </style>
+
+<style src="../css/feel.css"></style>

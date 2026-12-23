@@ -49,6 +49,8 @@ export interface TtPrintOptions {
   memory?: false | TtMotionStore
   /** the holder a press leans, default '.tt-st-card' */
   card?: string
+  /** 1.27.0: selector for the face root that takes the light and the press, a direct child of the holder (card); default '.ttf[data-feel]' */
+  face?: string
   /** controls and text left alone, default TT_PRINT_SKIP */
   skip?: string
 }

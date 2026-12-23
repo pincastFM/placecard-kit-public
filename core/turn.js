@@ -3,7 +3,7 @@
  * Plain DOM, nothing at import, so Node can load it; it does nothing without a window.
  *
  * ttTurn({ el, side, ...options, ...hooks }) listens on el (the card that turns) and returns a handle:
- * flip(by), to(side), side(), turning(), stop() (removes its listeners).
+ * flip(by), to(side, options), side(), turning(), stop() (removes its listeners).
  * - A tap on el, Enter or Space on it, or a horizontal swipe turns it. The swipe follows the thumb (past 90 degrees
  *   the other side shows, turned the rest of the way) and a release past min(64 px, 18% of el's width) or 50 degrees
  *   finishes the turn the way it was going, else it settles back. A vertical drag is the page's.
@@ -11,13 +11,19 @@
  *   swipe, the first half runs from the thumb's angle. A swipe short of the line settles back (290 ms for 90 degrees).
  * - A control inside (a link, button, field, label, role=button) keeps its own tap and keys; a press in a field never
  *   turns it; a click right after a swipe is swallowed.
- * - readBack (false): true, a tap that starts and ends in the shown back's body (.ttf-bk-body) is the reader's; 'all',
- *   a tap anywhere on the shown back (.ttf-back). A swipe from there still turns, as do Enter and Space. hold (false):
- *   true, the person's turns wait; flip() and to() still turn. readBack, hold and keyFocus take a value or a function.
+ * - readBack (false): true, a tap that starts and ends in the shown back's body (bodySel, default '.ttf-bk-body',
+ *   1.27.0) is the reader's; 'all', a tap anywhere on the shown back (backSel, default '.ttf-back', 1.27.0). A swipe
+ *   from there still turns, as do Enter and Space. hold (false): true, the person's turns wait; flip() and to() still
+ *   turn. swipe (true, 1.27.0): false, a sideways drag never follows the thumb, takes no pointer capture, sets no drag
+ *   or lift, never turns the card, and does not swallow the click that follows (a tap, Enter and Space still turn it;
+ *   a drag of 8 px or more is not a tap). Read when the axis is decided. readBack, hold, swipe and keyFocus take a
+ *   value or a function.
  * - Reduced motion (reduced(), else prefers-reduced-motion): no follow, nothing turns; the two sides crossfade
  *   (180 ms, CR_EASE.settle).
  * flip(by): turns it now unless a turn is under way (returns whether it turned); by === true is the person's (turnstart
- * first). to(side): the host's side (a v-model); a change mid-turn is followed once the turn lands.
+ * first). to(side, { instant }?): the host's side (a v-model); a change mid-turn is followed once the turn lands. With
+ * instant: true (1.27.0) the side shows at once with no animation or crossfade (in reduced motion too), cancelling any
+ * running turn, settle, crossfade or swipe and clearing any live pointer press; does nothing when at rest on that side.
  * Hooks, each optional (unset, the plain-DOM default in brackets):
  *   show(side) the side shown now [el's data-side]; lift(on) [class is-lifted]; drag(on) [class is-drag];
  *   angle(v) the thumb's angle in degrees, null at rest [el's transform, ttTurnTransform(v)];
@@ -69,16 +75,31 @@ export function ttTurn(o = {}) {
   const isReduced = typeof o.reduced === 'function'
     ? () => !!o.reduced()
     : () => !!G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const backSel = o.backSel || '.ttf-back'
+  const bodySel = o.bodySel || '.ttf-bk-body'
+  const canSwipe = () => (o.swipe === undefined ? true : !!val(o.swipe))
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
   let want = cur // the side asked for, by the person or by to()
   let busy = false
   let dragging = false
+  let isLifted = false
+  let fadingSide = null
   let ang = null // the angle under the thumb, null at rest
   let keyTurn = false // with keyFocus: the turn under way came from Enter or Space
+  let gen = 0
+  let running = []
   const setSide = (s) => { cur = s; show(s) }
   const setAngle = (v) => { ang = v; angle(v) }
   const setDrag = (on) => { dragging = on; drag(on) }
+  const setLift = (on) => { isLifted = on; lift(on) }
+  const setFading = (s) => { fadingSide = s; fading(s) }
+  const cancelAnims = () => {
+    for (const a of running.splice(0)) {
+      try { a.onfinish = null } catch (_) { /* read-only */ }
+      try { a.cancel() } catch (_) { /* gone */ }
+    }
+  }
 
   // ── the turn. by: true for the person's tap or key (turnstart first, inside the gesture). Returns whether it turned.
   function flip(by) {
@@ -93,52 +114,83 @@ export function ttTurn(o = {}) {
   }
   // from v degrees (the thumb's, 0 at rest) to target at rest, the first half toward dir's edge
   function turn(target, v = 0, dir = 1) {
+    const g = ++gen
     busy = true
-    if (isReduced()) { fade(target); return }
-    if (typeof el.animate !== 'function') { setSide(target); setAngle(null); done(); return }
-    lift(true)
+    if (isReduced()) { fade(target, g); return }
+    if (typeof el.animate !== 'function') { setSide(target); setAngle(null); done(g); return }
+    setLift(true)
     if (cur === target) {
       setAngle(null)
-      if (Math.abs(v) < 0.5) { done(); return }
-      el.animate([{ transform: T(v) }, { transform: T(0) }], { duration: Math.max(80, Math.round(290 * Math.abs(v) / 90)), easing: CR_EASE.end }).onfinish = done
+      if (Math.abs(v) < 0.5) { done(g); return }
+      const a = el.animate([{ transform: T(v) }, { transform: T(0) }], { duration: Math.max(80, Math.round(290 * Math.abs(v) / 90)), easing: CR_EASE.end })
+      running = [a]
+      a.onfinish = () => { if (g === gen) done(g) }
       return
     }
     const a1 = el.animate([{ transform: T(v) }, { transform: T(dir * 90) }], {
       duration: v ? Math.max(60, Math.round(230 * (90 - Math.abs(v)) / 90)) : 230, easing: CR_EASE.in, fill: 'forwards',
     })
+    running = [a1]
     setAngle(null)
     a1.onfinish = async () => {
+      if (g !== gen) return
       setSide(target)
       await tick()
+      if (g !== gen) return
       const a2 = el.animate([{ transform: T(-dir * 90) }, { transform: T(0) }], { duration: 290, easing: CR_EASE.end })
       a1.cancel()
-      a2.onfinish = done
+      running = [a2]
+      a2.onfinish = () => { if (g === gen) done(g) }
     }
   }
   // reduced motion: the two sides crossfade
-  async function fade(target) {
+  async function fade(target, g) {
     setAngle(null)
     const from = cur
-    if (from === target) { done(); return }
-    fading(from)
+    if (from === target) { done(g); return }
+    setFading(from)
     setSide(target)
     await tick()
+    if (g !== gen) return
     const fIn = face(target)
     const fOut = face(from)
-    if (!fIn || !fOut || typeof fIn.animate !== 'function') { fading(null); done(); return }
+    if (!fIn || !fOut || typeof fIn.animate !== 'function') { setFading(null); done(g); return }
     const out = fOut.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: CR_EASE.settle, fill: 'forwards' })
-    fIn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: CR_EASE.settle }).onfinish = () => { fading(null); out.cancel(); done() }
+    const inn = fIn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: CR_EASE.settle })
+    running = [out, inn]
+    inn.onfinish = () => { if (g !== gen) return; setFading(null); out.cancel(); done(g) }
   }
-  function done() {
+  function done(g) {
+    if (g !== gen) return
+    running.length = 0
     busy = false
-    lift(false)
+    setLift(false)
     // keyFocus: a turn by keys has landed
-    if (keyTurn) { keyTurn = false; tick(focus) }
+    if (keyTurn) { keyTurn = false; tick(() => { if (g === gen) focus() }) }
     // to() moved while it turned: follow it
-    if (want !== cur) tick(() => { if (!busy && want !== cur) turn(want) })
+    if (want !== cur) tick(() => { if (g === gen && !busy && want !== cur) turn(want) })
   }
-  function to(v) {
+  function to(v, opt) {
     const s = norm(v)
+    if (opt && opt.instant) {
+      if (!busy && !dragging && ang == null && !isLifted && fadingSide == null && s === cur && s === want) return
+      gen++
+      cancelAnims()
+      if (pd) {
+        if (pd.axis === 'x') try { el.releasePointerCapture(pd.id) } catch (_) { /* not captured */ }
+        pd = null
+      }
+      keyTurn = false
+      busy = false
+      if (dragging) setDrag(false)
+      if (isLifted) setLift(false)
+      if (ang != null) setAngle(null)
+      if (fadingSide != null) setFading(null)
+      want = s
+      touch()
+      if (cur !== s) setSide(s)
+      return
+    }
     if (s === want) return
     want = s
     touch()
@@ -157,7 +209,7 @@ export function ttTurn(o = {}) {
   function inBody(e) {
     const rb = val(o.readBack)
     if (!rb || cur !== 'back') return false
-    const b = e.target && e.target.closest ? e.target.closest(rb === 'all' ? '.ttf-back' : '.ttf-bk-body') : null
+    const b = e.target && e.target.closest ? e.target.closest(rb === 'all' ? backSel : bodySel) : null
     return !!b && el.contains(b) && !b.closest('[inert]')
   }
   // A control inside the card (a slot's link or button) keeps its own tap and keys
@@ -180,11 +232,11 @@ export function ttTurn(o = {}) {
     const dy = e.clientY - pd.y
     if (!pd.axis) {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-      pd.axis = Math.abs(dx) > Math.abs(dy) ? (busy ? 'skip' : 'x') : 'y'
+      pd.axis = Math.abs(dx) > Math.abs(dy) ? (!canSwipe() ? 'off' : busy ? 'skip' : 'x') : 'y'
       if (pd.axis !== 'x') return
       setDrag(true)
       try { el.setPointerCapture(e.pointerId) } catch (_) { /* not capturable */ }
-      if (!pd.rm) lift(true)
+      if (!pd.rm) setLift(true)
     }
     if (pd.axis !== 'x' || pd.rm) return
     // the thumb's angle; past 90 degrees the other side shows, turned the rest of the way
@@ -220,7 +272,7 @@ export function ttTurn(o = {}) {
   function onCancel() {
     const p = pd
     pd = null
-    setDrag(false)
+    if (dragging) setDrag(false)
     if (p && p.axis === 'x' && !busy && !p.rm) { const v = ang || 0; turn(p.from, v, Math.sign(v) || 1) }
   }
   function onKey(e) {

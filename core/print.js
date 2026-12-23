@@ -2,10 +2,11 @@
  * The shared card's motion, as the approved design moves it. Framework-free:
  * plain DOM, nothing at import, so Node can load it; it does nothing without a window.
  *
- * ttPrint({ light = 'phone', tilt = true, root, card = '.tt-st-card', skip }) starts it and returns stop(), which
- * removes every listener, attribute, inline variable and lean it set. Only cards that feel take it (1.24.0: a face root
- * carrying data-feel, TtFace's `.ttf[data-feel]`, core ttFeelOn; since 1.25.0 every face carries it unless its card
- * or face entry says feel: false), and only inside root (default <html>).
+ * ttPrint({ light = 'phone', tilt = true, root, card = '.tt-st-card', face = '.ttf[data-feel]', skip }) starts it and
+ * returns stop(), which removes every listener, attribute, inline variable and lean it set. Only cards that feel take
+ * it (1.24.0: a face root matching `face`, default TtFace's `.ttf[data-feel]`, core ttFeelOn; 1.27.0: `face` lets an
+ * app's own face take the light and press as a direct child of `card`; since 1.25.0 every kit face carries data-feel
+ * unless its card or face entry says feel: false), and only inside root (default <html>).
  * - light (1.24.0): 'phone' (true, as before) follows the phone's tilt, else the finger; 'finger' follows the finger
  *   only, never asks iOS for motion access and never listens to deviceorientation; false, no light.
  * - Light that follows the phone: root gets data-tt-light ("on"; "phone" once the phone's tilt arrives; "still" under
@@ -231,6 +232,7 @@ export function ttPrint(o = {}) {
   const D = G.document
   const root = o.root || D.documentElement
   const holderSel = o.card || '.tt-st-card'
+  const faceSel = o.face || FACE
   const skip = o.skip || TT_PRINT_SKIP
   const reduced = !!(G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const light = o.light !== false
@@ -241,7 +243,7 @@ export function ttPrint(o = {}) {
   const offs = []
   const on = (t, ev, fn, opt) => { t.addEventListener(ev, fn, opt); offs.push(() => t.removeEventListener(ev, fn, opt)) }
   const faceAt = el => {
-    const f = el && el.closest ? el.closest(FACE) : null
+    const f = el && el.closest ? el.closest(faceSel) : null
     return f && root.contains(f) ? f : null
   }
   let stopped = false
@@ -296,7 +298,7 @@ export function ttPrint(o = {}) {
       on(D, 'click', (e) => {
         // a stored 'no' never asks; a stored 'yes' whose tilt already comes needs no asking
         if (asked || motionOn || said === 'no') return
-        const b = e.target && e.target.closest ? e.target.closest('button, ' + FACE) : null
+        const b = e.target && e.target.closest ? e.target.closest('button, ' + faceSel) : null
         if (!b) return
         asked = true
         try {
@@ -357,7 +359,7 @@ export function ttPrint(o = {}) {
       if (e.button > 0 || !e.target || !e.target.closest) return
       const h = e.target.closest(holderSel)
       if (!h || !root.contains(h) || e.target.closest(skip) || h.classList.contains('is-lifted')) return
-      const f = [...h.children].find(x => x.matches(FACE) && !x.classList.contains('is-under'))
+      const f = [...h.children].find(x => x.matches(faceSel) && !x.classList.contains('is-under'))
       if (!f) return
       const s = live.get(f) || { rx: 0, ry: 0, vx: 0, vy: 0, tx: 0, ty: 0 }
       s.down = true

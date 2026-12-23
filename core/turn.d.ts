@@ -8,10 +8,16 @@ export interface TtTurnOptions {
   side?: TtTurnSide
   /** unset, prefers-reduced-motion */
   reduced?: () => boolean
-  /** true: a tap in the shown back's body (.ttf-bk-body) is the reader's; 'all': anywhere on the shown back */
+  /** true: a tap in the shown back's body (bodySel, default '.ttf-bk-body') is the reader's; 'all': anywhere on the shown back (backSel, default '.ttf-back') */
   readBack?: boolean | 'all' | (() => boolean | 'all')
+  /** 1.27.0: selector for the shown back under readBack: 'all'; default '.ttf-back' */
+  backSel?: string
+  /** 1.27.0: selector for the shown back's body under readBack: true; default '.ttf-bk-body' */
+  bodySel?: string
   /** true: the person's turns wait (flip() and to() still turn) */
   hold?: boolean | (() => boolean)
+  /** 1.27.0: false, a sideways drag is the host's (no follow, no turn, no pointer capture, no drag or lift, no swallowed click); tap, Enter and Space still turn. Default true; read when the axis is decided */
+  swipe?: boolean | (() => boolean)
   /** true: focus() runs once a turn by Enter or Space lands */
   keyFocus?: boolean | (() => boolean)
   /** the side shown now; default, el's data-side */
@@ -39,11 +45,15 @@ export interface TtTurnOptions {
   /** the host's next render (Vue's nextTick); default, a microtask */
   tick?: (fn?: () => void) => Promise<unknown>
 }
+export interface TtTurnToOptions {
+  /** 1.27.0: true, show the side at once with no animation or crossfade, cancelling any running turn, settle, crossfade or swipe */
+  instant?: boolean
+}
 export interface TtTurn {
   /** turns it now unless a turn is under way; true is the person's (turnstart first). Returns whether it turned */
   flip(by?: unknown): boolean
-  /** the host's side; a change mid-turn is followed once the turn lands */
-  to(side: TtTurnSide | string): void
+  /** the host's side; a change mid-turn is followed once the turn lands. 1.27.0: { instant: true } lands at once */
+  to(side: TtTurnSide | string, options?: TtTurnToOptions): void
   side(): TtTurnSide
   /** true while it turns or follows a swipe */
   turning(): boolean

@@ -100,3 +100,26 @@ is<'front' | 'back'>(turn.side())
 is<string>(ttTurnTransform(18))
 // @ts-expect-error ttTurn needs the element that turns
 ttTurn({ side: 'front' })
+
+// 1.27.0, the feel on an app's own face: swipe, backSel/bodySel, to(..., { instant }), print face
+is<() => void>(ttPrint({ card: '.lsc-card', face: '.lsc-frame' }))
+// @ts-expect-error face is a selector string
+ttPrint({ face: true })
+const ownTurn: TtTurn = ttTurn({
+  el: cardEl,
+  swipe: false,
+  backSel: '.lsc-back',
+  bodySel: '.lsc-bbody',
+})
+void ttTurn({ el: cardEl, swipe: () => true })
+ownTurn.to('back')
+ownTurn.to('front', { instant: true })
+ownTurn.to('back', { instant: false })
+// @ts-expect-error swipe is a boolean or function
+ttTurn({ el: cardEl, swipe: 'no' })
+// @ts-expect-error backSel is a selector string
+ttTurn({ el: cardEl, backSel: 1 })
+// @ts-expect-error bodySel is a selector string
+ttTurn({ el: cardEl, bodySel: false })
+// @ts-expect-error instant is a boolean
+ownTurn.to('front', { instant: 'yes' })

@@ -1,0 +1,28 @@
+/* css/feel.css (1.27.0): the card feel's shared light layer, the one copy of the light's gradient in the kit.
+   TtFace.vue loads it directly; any app's own card face imports @pincast/placecard-kit/css/feel.css and wears
+   class `tt-lit` on the face, plus `tt-lit-back` alongside it on a back (puts the light under the text via
+   isolation: isolate and z-index: -1, as .ttf-back[data-feel] .ttf-face does).
+   What the wearer must be:
+   - positioned (for example position: relative), so the absolute ::before fills the face
+   - carrying its own border-radius (::before inherits border-radius)
+   - inside a [data-tt-light] ancestor with --pc-lx and --pc-ly supplied by core/print.js (ttPrint).
+   Kit faces (TtFace) wear the light at the large tier (width >= 240px) only; under 240px the @container ttf
+   block resets every property this sheet sets on .ttf-face::before and .ttf-face to unset (its initial or
+   inherited value), leaving box-sizing from .ttf *::before untouched. */
+[data-tt-light] .tt-lit::before,
+[data-tt-light] .ttf[data-feel] .ttf-face::before {
+  content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(farthest-corner at var(--pc-lx, 30%) var(--pc-ly, 20%), rgba(255, 255, 255, .4), rgba(255, 255, 255, .14) 30%, rgba(255, 255, 255, 0) 58%, rgba(0, 0, 0, .035) 80%, rgba(0, 0, 0, .07));
+  mix-blend-mode: soft-light;
+}
+[data-tt-light] .tt-lit.tt-lit-back,
+[data-tt-light] .ttf-back[data-feel] .ttf-face { isolation: isolate; }
+[data-tt-light] .tt-lit.tt-lit-back::before,
+[data-tt-light] .ttf-back[data-feel] .ttf-face::before { z-index: -1; }
+@container ttf (width < 240px) {
+  [data-tt-light] .ttf[data-feel] .ttf-face::before {
+    content: unset; position: unset; inset: unset; z-index: unset; pointer-events: unset; border-radius: unset;
+    background: unset; mix-blend-mode: unset;
+  }
+  [data-tt-light] .ttf-back[data-feel] .ttf-face { isolation: unset; }
+}
