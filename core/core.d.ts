@@ -63,6 +63,9 @@ export interface TtCoreCard {
   /** 1.23.0: the timeline back's dated lines, oldest first ({ when: '1903', text }); drawn only with backMode
    *  'timeline' (core ttTimeline cleans them: at most 8, both fields required) */
   timeline?: readonly { when?: string | number | null; text?: string | null }[] | null
+  /** 1.27.0: the back's source entries ({ title, url }), at most 4, cleaned by cardSourcesClean; refused entries
+   *  are dropped. Drawn after the story and the timeline, before the credit */
+  sources?: readonly { title?: string | null; url?: string | null }[] | null
   /** one level under the card (ttNest) */
   children?: readonly TtCoreCard[] | null
   childTotal?: number | string | null

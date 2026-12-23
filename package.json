@@ -38,6 +38,7 @@
     "registry",
     "share",
     "gift",
+    "play",
     "sql",
     "dist"
   ],
@@ -86,6 +87,10 @@
     "./gift": {
       "types": "./gift/index.d.ts",
       "import": "./gift/index.js"
+    },
+    "./play": {
+      "types": "./play/index.d.ts",
+      "import": "./play/index.js"
     },
     "./sql/*": "./sql/*",
     "./package.json": "./package.json"

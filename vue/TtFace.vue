@@ -163,7 +163,7 @@
             <span v-for="(w, i) in pc.bars" :key="i" class="ttf-pc-bar" :style="{ '--pc-w': pc.cqi(w) }" />
             <span class="ttf-pc-lock"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span class="ttf-pc-k">{{ pc.lockWord }}</span><span v-if="pc.dist" class="ttf-pc-away"><b>{{ pc.dist }}</b> {{ pc.awayWord }}</span></span>
           </span>
-          <span v-for="x in (tl.length && (t.held || t.open) ? [1] : [])" :key="x" class="ttf-bk-tl"><span v-for="w in (tlWord ? [tlWord] : [])" :key="w" class="ttf-bk-tl-h"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON.history" /><span class="ttf-inl">{{ w }}</span></span><span class="ttf-bk-tl-list" role="list"><span v-for="(e, i) in tl" :key="i" class="ttf-bk-tl-row" role="listitem"><span class="ttf-bk-tl-when">{{ e.when }}</span><span class="ttf-bk-tl-text">{{ e.text }}</span></span></span></span>
+          <span v-for="bk in pcBlocks" :key="bk" :class="bk === 'tl' ? 'ttf-bk-tl' : 'ttf-bk-src'"><template v-if="bk === 'tl'"><span v-for="w in (tlWord ? [tlWord] : [])" :key="w" class="ttf-bk-tl-h"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON.history" /><span class="ttf-inl">{{ w }}</span></span><span class="ttf-bk-tl-list" role="list"><span v-for="(e, i) in tl" :key="i" class="ttf-bk-tl-row" role="listitem"><span class="ttf-bk-tl-when">{{ e.when }}</span><span class="ttf-bk-tl-text">{{ e.text }}</span></span></span></template><template v-else><span v-for="w in (srcWord ? [srcWord] : [])" :key="w" class="ttf-bk-src-h">{{ w }}</span><span class="ttf-bk-src-list" role="list"><span v-for="(s, i) in src" :key="i" class="ttf-bk-src-row" role="listitem"><a v-if="srcLink" class="ttf-bk-src-link" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.title }}</a><span v-else class="ttf-bk-src-text">{{ s.title }}</span></span></span></template></span>
           <a v-if="crHref && pc.credit" class="ttf-bk-credit" :href="crHref" target="_blank" rel="noopener">{{ pc.credit }}</a>
           <span v-else-if="pc.credit" class="ttf-bk-credit">{{ pc.credit }}</span>
           <span v-if="pc.inset || $slots.inset" class="ttf-pc-inset">
@@ -199,7 +199,7 @@
             <span v-else-if="L.base === 'destination'" class="ttf-bk-text"><span class="ttf-lead"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON.info" />About</span>{{ t.text }}</span>
             <span v-else class="ttf-bk-text"><span class="ttf-lead"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON.lightbulb" /></span>{{ t.text }}</span>
           </template>
-          <span v-for="x in (tl.length ? [1] : [])" :key="x" class="ttf-bk-tl"><span v-for="w in (tlWord ? [tlWord] : [])" :key="w" class="ttf-bk-tl-h"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON.history" /><span class="ttf-inl">{{ w }}</span></span><span class="ttf-bk-tl-list" role="list"><span v-for="(e, i) in tl" :key="i" class="ttf-bk-tl-row" role="listitem"><span class="ttf-bk-tl-when">{{ e.when }}</span><span class="ttf-bk-tl-text">{{ e.text }}</span></span></span></span>
+          <span v-for="bk in bkBlocks" :key="bk" :class="bk === 'tl' ? 'ttf-bk-tl' : 'ttf-bk-src'"><template v-if="bk === 'tl'"><span v-for="w in (tlWord ? [tlWord] : [])" :key="w" class="ttf-bk-tl-h"><svg class="ttf-ic" viewBox="0 0 24 24" aria-hidden="true" v-html="TT_ICON.history" /><span class="ttf-inl">{{ w }}</span></span><span class="ttf-bk-tl-list" role="list"><span v-for="(e, i) in tl" :key="i" class="ttf-bk-tl-row" role="listitem"><span class="ttf-bk-tl-when">{{ e.when }}</span><span class="ttf-bk-tl-text">{{ e.text }}</span></span></span></template><template v-else><span v-for="w in (srcWord ? [srcWord] : [])" :key="w" class="ttf-bk-src-h">{{ w }}</span><span class="ttf-bk-src-list" role="list"><span v-for="(s, i) in src" :key="i" class="ttf-bk-src-row" role="listitem"><a v-if="srcLink" class="ttf-bk-src-link" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.title }}</a><span v-else class="ttf-bk-src-text">{{ s.title }}</span></span></span></template></span>
           <span v-if="t.gotLine && t.held" class="ttf-bk-got"><span class="ttf-dot" aria-hidden="true" /><span class="ttf-inl">{{ t.got }}</span></span>
           <span v-else-if="t.gotLine" class="ttf-bk-got is-not"><span class="ttf-dot" aria-hidden="true" /><span class="ttf-inl">Not collected</span></span>
           <a v-if="crHref && t.credit" class="ttf-bk-credit" :href="crHref" target="_blank" rel="noopener"><b v-for="w in (t.photoWord ? [t.photoWord] : [])" :key="w">{{ w }}</b>{{ t.photoWord ? ' · ' + t.credit : t.credit }}</a>
@@ -292,6 +292,7 @@ import {
   ttLockBars, ttLockValue, ttLook, ttFaceBase, ttFaceComponent, ttFaceOf, ttFurniture, ttImgFocus, ttNumberLabel, ttPad2, ttPips,
   ttPrintOn, ttFeelOn, ttStamp, ttStampDateLong, ttStatIcon, ttStudioName, ttTimeline,
 } from '../core/face.js'
+import { CARD_SOURCES_MAX, cardSourcesClean } from '../core/cardSources.js'
 import { ttHead } from './host.js'
 
 const props = defineProps({
@@ -382,6 +383,41 @@ const storyWord = computed(() => word('story', 'Species story'))
 // labels.timeline ("Timeline"); empty, no heading
 const tl = computed(() => ttTimeline(props.card))
 const tlWord = computed(() => ttClean(word('timeline', 'Timeline')))
+// 1.27.0: card.sources ({ title, url }, at most 4, cleaned per entry by cardSourcesClean; refused or duplicate entries
+// are dropped, never thrown on) and its heading, labels.sources ("Sources"); empty, no heading.
+const src = computed(() => {
+  const raw = props.card && props.card.sources
+  if (!Array.isArray(raw) || !raw.length) return []
+  const out = []
+  const seen = new Set()
+  for (let i = 0; i < raw.length && out.length < CARD_SOURCES_MAX; i++) {
+    let res
+    try { res = cardSourcesClean([raw[i]]) } catch { continue }
+    if (!res || !res.ok || !res.value.length) continue
+    const entry = res.value[0]
+    if (seen.has(entry.url)) continue
+    const title = ttClean(entry.title)
+    if (!title) continue
+    seen.add(entry.url)
+    out.push({ title, url: entry.url })
+  }
+  return out
+})
+const srcWord = computed(() => ttClean(word('sources', 'Sources')))
+const srcLink = computed(() => !!(props.creditLink || props.appLink))
+const pcBlocks = computed(() => {
+  if (!(t.value.held || t.value.open)) return []
+  const out = []
+  if (tl.value.length) out.push('tl')
+  if (src.value.length) out.push('src')
+  return out
+})
+const bkBlocks = computed(() => {
+  const out = []
+  if (tl.value.length) out.push('tl')
+  if (src.value.length) out.push('src')
+  return out
+})
 
 // Every text the template prints, cleaned once (no em or en dash reaches a face)
 const t = computed(() => {
@@ -1391,6 +1427,27 @@ defineExpose({ sweep, el: root })
 .ttf-bk-tl-text { min-width: 0; font: 400 var(--fb-text)/1.36 var(--ft); color: var(--ink); overflow-wrap: break-word; }
 .ttf-th .ttf-bk-tl-h { font-weight: 600; color: #332E8F; }
 .ttf-th .ttf-bk-tl-text { font: 400 var(--fb-text)/1.45 var(--fd); color: #201E3F; }
+/* 1.27.0: card.sources on the back, after the story and the timeline, before the credit.
+   Links under creditLink or appLink, plain text otherwise. */
+.ttf-bk-src { flex: none; padding-top: 2.1cqi; border-top: 1px solid var(--line); }
+.ttf-bk-src-h {
+  display: block; margin-bottom: 1.4cqi;
+  font: 800 var(--fb-key)/1.2 var(--ft); letter-spacing: .1em; text-transform: uppercase; color: var(--dp);
+}
+.ttf-bk-src-list { display: flex !important; flex-direction: column; }
+.ttf-bk-src-row {
+  display: block; padding: 1.5cqi 0; border-top: 1px solid var(--line);
+  font: 600 var(--fb-text)/1.36 var(--ft); color: var(--ink); overflow-wrap: break-word;
+}
+.ttf-bk-src-row:first-child { border-top: 0; padding-top: 0; }
+.ttf-bk-src-row:last-child { padding-bottom: 0; }
+a.ttf-bk-src-link {
+  display: block; color: inherit; text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .2em;
+}
+a.ttf-bk-src-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.ttf-bk-src-text { display: block; }
+.ttf-th .ttf-bk-src-h { font-weight: 600; color: #332E8F; }
+.ttf-th .ttf-bk-src-row { font: 400 var(--fb-text)/1.45 var(--fd); color: #201E3F; }
 /* Collected */
 .ttf-bk-got {
   display: flex !important; align-items: center; gap: 1.8cqi;
@@ -1627,6 +1684,9 @@ defineExpose({ sweep, el: root })
 .ttf-pc .ttf-bk-tl-row { padding: 1.667cqi 0; border-top-color: var(--pc-rule); }
 .ttf-pc .ttf-bk-tl-when { font: 700 3.333cqi/1.46 var(--pc-jo); color: var(--ink); }
 .ttf-pc .ttf-bk-tl-text { font: 400 3.6cqi/4.867cqi var(--pc-jo); color: var(--ink); }
+.ttf-pc .ttf-bk-src { margin-top: 3cqi; padding: 2.333cqi 0 0; border: 0; border-top: .267cqi solid var(--ink); }
+.ttf-pc .ttf-bk-src-h { font: 600 2.6cqi/1.2 var(--pc-jo); letter-spacing: .14em; color: var(--ink); }
+.ttf-pc .ttf-bk-src-row { padding: 1.667cqi 0; border-top-color: var(--pc-rule); font: 400 3.6cqi/4.867cqi var(--pc-jo); color: var(--ink); }
 .ttf-pc-locked {
   position: relative; flex: none; display: flex !important; flex-direction: column; gap: 2.2cqi;
   min-height: 18cqi; margin-top: 3.167cqi;
@@ -1773,6 +1833,8 @@ a.ttf-credit:focus-visible, a.ttf-bk-credit:focus-visible { outline: 2px solid c
   .ttf-pc.ttf-back[data-large] .ttf-bk-tl-h { font-size: max(12px, 2.6cqi); }
   .ttf-pc.ttf-back[data-large] .ttf-bk-tl-when { font-size: max(17px, 3.333cqi); }
   .ttf-pc.ttf-back[data-large] .ttf-bk-tl-text { font-size: max(17px, 3.6cqi); line-height: 1.35; }
+  .ttf-pc.ttf-back[data-large] .ttf-bk-src-h { font-size: max(12px, 2.6cqi); }
+  .ttf-pc.ttf-back[data-large] .ttf-bk-src-row { font-size: max(17px, 3.6cqi); line-height: 1.35; }
   .ttf-pc.ttf-back[data-large] .ttf-pc-away { font-size: max(12px, 2.533cqi); }
   .ttf-pc.ttf-back[data-large] .ttf-pc-away b { font-size: max(12px, 4.333cqi); }
   .ttf-pc.ttf-back[data-large] .ttf-bk-credit, .ttf-pc.ttf-back[data-large] .ttf-pc-cap,
