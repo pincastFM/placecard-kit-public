@@ -42,7 +42,7 @@
  * its body's and head's opacity, and hides it when `hidden` (the strip stands in for it). Esc closes the feed when no
  * composer is open; focus moves into the sheet once it is flat after a press, and the host takes it back on `closed`.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import {
   TT_FOLD, clamp, eio, foldDark, foldForm, foldStep, mapPose, rad, reducedPose, seg, sideGeometry, stripGeometry, stripPose,
 } from '../play/ttFold.js'
@@ -62,6 +62,7 @@ const props = defineProps({
   labels: { type: Object, default: null },
 })
 const emit = defineEmits(['update:open', 'pose', 'opened', 'closed'])
+provide('ttFoldOpen', computed(() => props.open)) // a feed inside closes its composer with the fold
 const w = computed(() => ttFeedWords(props.labels))
 
 const root = ref(null)

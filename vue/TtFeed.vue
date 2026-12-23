@@ -104,7 +104,7 @@
  * 'retry' for a failed read, and 'play' as a voice post starts (a host pauses its narration). The voice slot
  * ({ src, item }) replaces the default player.
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import TtModChip from './TtModChip.vue'
 import TtReport from './TtReport.vue'
 import TtFeedHead from './TtFeedHead.vue'
@@ -188,6 +188,9 @@ async function react(it) {
 
 // The composer: Post opens it for a post, Reply for a reply to that post. It takes focus only from the keyboard.
 const composing = ref(null)
+// Inside a TtFeedFold, closing the fold closes the composer; its draft stays for the next Post.
+const foldOpen = inject('ttFoldOpen', null)
+if (foldOpen) watch(foldOpen, (o) => { if (!o) composing.value = null })
 function compose(parent, ev) {
   composing.value = { parent: parent || null, keys: !!(ev && ev.detail === 0) }
 }
