@@ -179,8 +179,11 @@ export function createNavFollower(map, opts = {}) {
 
   // Snap to the route and look ahead along it. Returns { pos, heading } or null off route.
   function onRoute(fix) {
-    const coords = getRoute()
-    if (!Array.isArray(coords) || coords.length < 2) return null
+    const given = getRoute()
+    if (!Array.isArray(given)) return null
+    // turf throws on two equal points in a row, which routing services do return
+    const coords = given.filter((p, i) => !i || p[0] !== given[i - 1][0] || p[1] !== given[i - 1][1])
+    if (coords.length < 2) return null
     const line = turf.lineString(coords)
     const snapped = turf.nearestPointOnLine(line, turf.point(fix), { units: 'kilometers' })
     if (snapped.properties.dist * 1000 > SNAP_M * 1.5) return null

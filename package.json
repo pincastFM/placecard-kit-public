@@ -38,6 +38,7 @@
     "registry",
     "share",
     "gift",
+    "replies",
     "play",
     "sql",
     "dist"
@@ -87,6 +88,10 @@
     "./gift": {
       "types": "./gift/index.d.ts",
       "import": "./gift/index.js"
+    },
+    "./replies": {
+      "types": "./replies/index.d.ts",
+      "import": "./replies/index.js"
     },
     "./play": {
       "types": "./play/index.d.ts",

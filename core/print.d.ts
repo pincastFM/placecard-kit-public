@@ -29,8 +29,8 @@ export interface TtMotionAccountStore {
   /** forgets it on this host, on the site and on the account */
   clear(): void
 }
-/** 1.26.0: the walker's motion answer kept on their account through a same-origin url (GET 200 { motion, at } or 204,
- *  PUT { motion, at }, DELETE) and on the site (ttMotionMemory), the newer winning. A 'no' lapses after
+/** 1.26.0: the walker's motion answer kept on their account through a same-origin url (GET 200 { motion, at }, 204 for
+ *  none kept or 401 signed out, PUT { motion, at }, DELETE) and on the site (ttMotionMemory), the newer winning. A 'no' lapses after
  *  TT_MOTION_NO_DAYS; a network failure, a timeout or a refusal leaves the site's answer. A host opts in with
  *  ttPrint({ memory: ttMotionAccount('/api/me/motion') }) */
 export declare function ttMotionAccount(url: string): TtMotionAccountStore

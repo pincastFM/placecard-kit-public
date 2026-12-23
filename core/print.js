@@ -130,7 +130,7 @@ export const ttMotionMemory = {
 // Andrew, 2026-12-19, H1204 "C: account + Treehopper": a signed-in walker's answer goes with them to every app and
 // phone where they sign in on id.pincast.fm. 2026-12-20, H1214 "C: no runs out after 30 days": a kept 'no' lapses
 // 30 days after it was given and the walker is asked again; a 'yes' keeps. The host serves one same-origin url:
-// GET 200 { motion, at } (or 204: nothing kept, or signed out), PUT { motion, at }, DELETE.
+// GET 200 { motion, at } (204: none kept; 401: signed out), PUT { motion, at }, DELETE.
 export const TT_MOTION_NO_DAYS = 30
 const MOTION_NO_MS = TT_MOTION_NO_DAYS * 86400000
 const MOTION_WAIT_MS = 1200
