@@ -544,3 +544,12 @@ What each version added:
   - A host turns it on with `memory: ttMotionAccount(url)` and serves the url. By his rule that card functionality reaches every card, each app that signs walkers in on id.pincast.fm turns it on for every card it serves.
   - The 1.13 line carries it in 1.13.1 (npm tag `kit-1-13`) for apps that pin 1.13.0, together with 1.25.0's `memory` option and `ttMotionMemory`. So on that line the site keeps the answer by default from 1.13.1 on, as the main line has since 1.25.0.
   - No markup, class, token, label or record changes, and every golden holds.
+- **1.27.0:** the card feed, card plays, sources, replies and an app's own face, lifted from VeryThere and GTFO in NYID. Each is new or opt-in: a host that uses none of them renders 1.26.0's markup, and every golden holds.
+  - `play` (a new subpath, section 3): the pure helpers for card plays, card sources, card feeds, the fold's motion and `TtPlay`'s words. `cardPlayPublic` gives the half of a play a page may hold, so a right answer and its explanation never sit in a card's public data.
+  - `vue`: `TtFeed`, `TtFeedFold`, `TtFeedHead`, `TtComposer`, `TtReaction`, `TtVoice`, `TtPlay` and `useTtDraft`. They fetch nothing and keep no backend state: the host gives them data and one `request(op, args)` function. Import `css/feed.css` where you mount them.
+  - Card field `sources` (section 2): up to four `{ title, url }` entries, drawn on every kit face's back after the story and the timeline and before the credit, under `labels.sources` (section 6). A card without them draws nothing new.
+  - `replies` (a new subpath, section 3; H1272 A, H1273 A): the checks on a person's reply to a card or to a whole experience, with error codes. A photo or recording link the host refuses is an error, even beside a good note.
+  - `core`: `ttTurn` takes `swipe`, `backSel` and `bodySel`, and its `to()` takes `{ instant: true }`. `ttPrint` takes `face`. With the new `css/feel.css`, an app's own face can wear the kit's turn, press and light (section 3). `TtFace` loads that file itself, so its light is the same rules in a new place.
+  - `nav`: `createNavFollower` skips a point the route repeats, which made it throw before.
+  - Docs: a host's `GET` for `ttMotionAccount` answers 401 when no one is signed in, not 204. After a 204 the page sends the site's answer up, and a guest's page would get a refused request on every load. No code changes for this.
+  - `TT_CLASSES` gains the new parts' classes. No record change, and no class, token or label is removed.
