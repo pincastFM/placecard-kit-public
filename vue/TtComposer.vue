@@ -71,9 +71,11 @@ const props = defineProps({
 const emit = defineEmits(['close', 'sent'])
 const w = computed(() => ttFeedWords(props.labels))
 const fill = ttFill
+const KINDS = ['text', 'photo', 'voice']
+const cardKinds = computed(() => KINDS.filter((k) => Array.isArray(props.kinds) && props.kinds.includes(k)).join(' '))
 const allow = computed(() => {
   if (props.reply) return { text: true, photo: false, voice: true }
-  const list = Array.isArray(props.kinds) ? props.kinds : []
+  const list = cardKinds.value.split(' ')
   return {
     text: list.includes('text'),
     photo: list.includes('photo'),
@@ -86,16 +88,23 @@ const err = ref('')
 const sheet = ref(null)
 const ta = ref(null)
 
-watch(allow, (a) => {
-  if (!a.text && d.text.value) d.text.value = ''
-  if (!a.photo && d.photo.value) d.photo.value = null
-  if (!a.voice) {
+// One draft serves a post and a reply. A part goes only when the card's own kinds change, never when a reply opens or
+// closes: what is not allowed now is neither drawn nor sent (allow, canSend, send), and comes back with its own sheet.
+let lateVoice = false
+watch(cardKinds, (now) => {
+  const list = now.split(' ')
+  if (!list.includes('text') && d.text.value) d.text.value = ''
+  if (!list.includes('photo') && d.photo.value) d.photo.value = null
+  if (!list.includes('voice')) {
+    lateVoice = d.recording.value
     d.stop()
     if (d.voice.value) d.voice.value = null
   }
-}, { immediate: true })
-watch(d.photo, (v) => { if (v && !allow.value.photo) d.photo.value = null })
-watch(d.voice, (v) => { if (v && !allow.value.voice) d.voice.value = null })
+})
+// A photo still being cut, or a recording cut short, when the kinds changed arrives after it: dropped too.
+watch(d.photo, (v) => { if (v && !cardKinds.value.split(' ').includes('photo')) d.photo.value = null })
+watch(d.recording, (on) => { if (on) lateVoice = false })
+watch(d.voice, (v) => { if (v && lateVoice) { lateVoice = false; d.voice.value = null } })
 
 const canSend = computed(() => {
   if (d.recording.value) return false
@@ -141,7 +150,8 @@ watch(() => props.open, async (v) => {
   await nextTick()
   if (props.focusIn) {
     try {
-      const target = ta.value || sheet.value?.querySelector('input:not([disabled]), button:not([disabled])')
+      const target = ta.value || sheet.value?.querySelector('.tt-cmp-file') || sheet.value?.querySelector('.tt-cmp-row button:not([disabled])')
+        || sheet.value?.querySelector('button')
       target?.focus({ preventScroll: true })
     } catch (e) { /* no focus */ }
   }

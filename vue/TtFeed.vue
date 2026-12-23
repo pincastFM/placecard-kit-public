@@ -72,7 +72,7 @@
       </template>
     </ul>
 
-    <TtComposer :open="!!composing" :reply="!!(composing && composing.parent)" :kinds="composing && composing.parent ? undefined : kinds"
+    <TtComposer :open="!!composing" :reply="!!(composing && composing.parent)" :kinds="kinds"
       :title="composeTitle" :name-field="nameField" :submit="submit" :on-record="onRecord"
       :focus-in="!!(composing && composing.keys)" :from="root" :labels="labels" @close="composing = null">
       <template #voice="{ src }"><slot name="voice" :src="src" :item="null"><TtVoice :src="src" :labels="labels" /></slot></template>
@@ -91,7 +91,7 @@
  * on any card from anywhere; the post or reply shows at once, published, and carries the EDITOR tag before its name
  * (the name typed, or EDITOR alone). Reacting and reporting stay the player's, on `viewer.state`. No fakes, no
  * "first", counts from recorded holders only. `since` (the host's last look) splits the list under New and Earlier
- * (feedGroups). `kinds` limits a new post's fields in TtComposer (a reply never takes kinds). `question` is the
+ * (feedGroups). `kinds` limits a new post's fields in TtComposer (a reply takes text and voice whatever they are). `question` is the
  * card's current question: an item whose own non-empty `question` differs from it shows that line above its media
  * and text, and a newly sent post carries `question` in its local item.
  *

@@ -134,12 +134,10 @@ describe('TtComposer kinds', () => {
     expect(document.body.querySelectorAll('.tt-cmp-att')).toHaveLength(0)
     expect(document.body.querySelector('.tt-cmp-send').disabled).toBe(true)
 
-    // Re-attaching a disallowed photo/voice while kinds is ['text'] is immediately dropped.
+    // A photo that finishes after the kinds changed is dropped too.
     wr.vm.draft.photo.value = 'data:image/jpeg;base64,latephoto'
-    wr.vm.draft.voice.value = 'data:audio/webm;base64,latevoice'
     await nextTick()
     expect(wr.vm.draft.photo.value).toBe(null)
-    expect(wr.vm.draft.voice.value).toBe(null)
 
     const ta = document.body.querySelector('.tt-cmp-ta')
     ta.value = 'Only text'
@@ -171,7 +169,7 @@ describe('TtComposer kinds', () => {
     wr.unmount()
   })
 
-  it('TtFeed passes kinds to a new post only, never to a reply', async () => {
+  it('TtFeed: kinds limit a new post only, never a reply', async () => {
     const calls = []
     const request = async (op, args) => { calls.push([op, args]); return { id: 901, pending: true } }
     const post = {
@@ -205,6 +203,94 @@ describe('TtComposer kinds', () => {
     sheet.querySelector('.tt-cmp-send').click()
     await flushPromises()
     expect(calls).toEqual([['reply', { parentId: 1, text: 'Nice shot', photo: null, voice: null, name: null }]])
+  })
+})
+
+describe('one draft for a post and a reply', () => {
+  const type = async (v) => {
+    const ta = document.body.querySelector('.tt-cmp-ta')
+    ta.value = v
+    ta.dispatchEvent(new Event('input'))
+    await flushPromises()
+  }
+  const shut = async () => { document.body.querySelector('.tt-cmp-x').click(); await flushPromises() }
+  const post = {
+    id: 1, mine: false, status: 'published', sample: false, name: 'Ana', text: 'Look up',
+    transcript: null, photoUrl: null, audioSrc: null, createdAt: '2026-12-04T14:50:00Z',
+    approvedAt: '2026-12-04T14:55:00Z', reactions: { count: 0, own: false }, replies: [],
+  }
+  const feed = (kinds) => mount(TtFeed, {
+    props: { title: 'Stop', viewer: { state: 'post' }, holders: 5, items: [post], ...(kinds ? { kinds } : {}), request: async () => ({ id: 9 }) },
+    attachTo: document.body,
+  })
+
+  it('a half-typed reply on a photo-only card is there when Reply opens again, and never in the post', async () => {
+    const wr = feed(['photo'])
+    await press(wr.find('.tt-fd-q .tt-fd-link'))
+    await type('Half a reply')
+    await shut()
+    await press(wr.find('.tt-fd-post'))
+    expect(document.body.querySelector('.tt-cmp-ta')).toBeNull()
+    expect(document.body.querySelector('.tt-cmp-send').disabled).toBe(true)
+    await shut()
+    await press(wr.find('.tt-fd-q .tt-fd-link'))
+    expect(document.body.querySelector('.tt-cmp-ta').value).toBe('Half a reply')
+  })
+
+  for (const kinds of [null, ['photo']]) {
+    it(`a photo picked for a post is still there after a reply was opened and closed (${kinds || 'all kinds'})`, async () => {
+      const wr = feed(kinds)
+      await press(wr.find('.tt-fd-post'))
+      wr.findComponent(TtComposer).vm.draft.photo.value = 'data:image/jpeg;base64,kept'
+      await shut()
+      await press(wr.find('.tt-fd-q .tt-fd-link'))
+      expect(document.body.querySelector('.tt-cmp-att')).toBeNull()
+      await shut()
+      await press(wr.find('.tt-fd-post'))
+      expect(document.body.querySelector('.tt-cmp-att img').getAttribute('src')).toBe('data:image/jpeg;base64,kept')
+    })
+  }
+
+  it('the same kinds in a new array drop nothing', async () => {
+    const wr = mount(TtComposer, { props: { open: true, title: 'Stop', reply: true, kinds: ['photo'] }, attachTo: document.body })
+    await type('Kept')
+    await wr.setProps({ kinds: ['photo'] })
+    expect(wr.vm.draft.text.value).toBe('Kept')
+  })
+
+  it('a recording still running when the kinds drop voice never becomes a voice note', async () => {
+    window.MediaRecorder = class {
+      static isTypeSupported() { return true }
+      constructor() { this.mimeType = 'audio/webm' }
+      start() {}
+      stop() { this.ondataavailable({ data: new Blob(['x']) }); this.onstop() }
+    }
+    const voices = []
+    const wr = mount(TtComposer, { props: { open: true, title: 'Stop' }, attachTo: document.body })
+    const d = wr.vm.draft
+    await d.toggleRecord()
+    expect(d.recording.value).toBe(true)
+    await wr.setProps({ kinds: ['text'] })
+    await new Promise((r) => setTimeout(r, 50))
+    voices.push(d.voice.value)
+    // With voice allowed the same recording is kept
+    await wr.setProps({ kinds: ['text', 'voice'] })
+    await d.toggleRecord()
+    await d.toggleRecord()
+    await new Promise((r) => setTimeout(r, 50))
+    voices.push(d.voice.value)
+    expect(voices[0]).toBe(null)
+    expect(voices[1]).toMatch(/^data:/)
+  })
+
+  it('opened from the keyboard with no text field, focus lands on the photo or voice control, never on Close', async () => {
+    for (const [kinds, cls] of [[['photo'], 'tt-cmp-file'], [['voice'], 'tt-cmp-btn'], [['photo', 'voice'], 'tt-cmp-file'], [['text'], 'tt-cmp-ta']]) {
+      const wr = mount(TtComposer, { props: { open: true, title: 'Stop', kinds, focusIn: true }, attachTo: document.body })
+      await flushPromises()
+      expect(document.activeElement.classList.contains(cls), kinds.join()).toBe(true)
+      wr.unmount()
+      document.body.innerHTML = ''
+    }
   })
 })
 
